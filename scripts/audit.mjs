@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -7,6 +8,15 @@ const root = realpathSync(resolve(import.meta.dirname, '..'))
 const build = process.argv.includes('--build')
 const findings = new Map()
 let count = 0
+
+// Exact, visually checked demo captures only. Keep scanning PNG metadata.
+// Replacement screenshots require fresh human review before updating these hashes.
+const screenshots = new Map([
+  ['docs/screenshots/office.png', 'c24c5ea6ed3b582927c2b3312d0c58b1c451325fcb18d7589c3afd4a1aa94fd8'],
+  ['docs/screenshots/welcome.png', '8644c6661124365fbbfbb486f7ffcffc1e0778f9cdbd1853fe64de0940dc240b'],
+  ['docs/screenshots/profile.png', '712da5953772586a259ca1b3ef2e99de4424944016ae8c79c3d2ba0a9bbf0a29'],
+  ['docs/screenshots/settings.png', '7fb0d0cc73272c75971b7c44202489b70318472969b6a9b21387bf8052c9e4a8'],
+])
 
 function scan(dir = '') {
   for (const entry of readdirSync(dir || '.', { withFileTypes: true })) {
@@ -23,9 +33,11 @@ function scan(dir = '') {
     const bytes = readFileSync(file)
     const flags = inspectBytes(file, bytes)
     if (/data:(?:image|audio|video|model|font)\//i.test(bytes.toString('utf8'))) flags.push('embedded media')
-    if (!/\.(?:css|html|js|json|md|mjs|ps1|ts|tsx|yaml)$|^\.gitignore$|^LICENSE$/.test(file) ||
+    const reviewed = !build && screenshots.has(file) &&
+      screenshots.get(file) === createHash('sha256').update(bytes).digest('hex')
+    if (!reviewed && (!/\.(?:cs|css|html|js|json|md|mjs|ps1|sh|ts|tsx|wsb|yaml)$|^\.(?:gitignore|gitattributes)$|^LICENSE$/.test(file) ||
         /^(?:art|config|state|src\/(?:private-portraits|assets)|\.tmp|\.agent-office|\.codex|\.claude)\//.test(file) ||
-        bytes.includes(0)) flags.push('outside the source-only package')
+        bytes.includes(0))) flags.push('outside the source-only package')
     for (const flag of flags) findings.set(flag, (findings.get(flag) ?? 0) + 1)
   }
 }
