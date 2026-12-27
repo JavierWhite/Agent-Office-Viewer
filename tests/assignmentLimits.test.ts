@@ -82,6 +82,18 @@ function complete(mission: Mission, limit: number) {
   return new Map(assigned.map(event => [event.to, event.text]))
 }
 
+test('Atlas can rescue a single overlong brief after an unsafe shortening, without relaxing the cap', async t => {
+  const { mission, plans } = await exercise(t, 'Review transit maps. Keep briefs under ten words.', {
+    edit: (name, attempt) => {
+      if (name !== 'Forge') return
+      if (attempt < 3) return 'Measure ticket processing latency under 250ms across all main passenger terminal displays.'
+      return attempt === 3 ? 'Measure ticket latency.' : 'Measure ticket latency under 250ms.'
+    },
+  })
+  assert.equal(plans.get(atlas.id), 4)
+  assert.equal(complete(mission, 9).get('office:forge'), 'Measure ticket latency under 250ms.')
+})
+
 test('Atlas recovers two overlong opening briefs across partial replies without releasing a partial roster', async t => {
   t.mock.method(globalThis, 'fetch', async () => Response.json({ models: [{ name: localModel }] }))
   for (const success of [true, false]) {

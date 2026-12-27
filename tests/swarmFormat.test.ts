@@ -369,13 +369,14 @@ test('Atlas can shorten one remaining assignment without re-planning the team or
         assert.equal(turn, 'atlas')
         assert.doesNotMatch(input, /Task data:/)
         shortened++
+        if (shortened === 2) assert.match(input, /"qualifiers":"after"/)
         return JSON.stringify({ assignments: [{ name: 'Fern', brief: replacement }] })
       }
       return 'Inspect label widths.'
     })
     const mission = await desk.start('Keep each brief under six words.', [], true, undefined, true, undefined, false, true)
-    assert.equal(shortened, 1)
     const valid = replacement === 'Check shortcut focus after restoration.'
+    assert.equal(shortened, valid ? 1 : 2)
     assert.equal(mission.events.filter(e => e.kind === 'assign').length, valid ? 24 : 0)
     const fern = mission.events.find(e => e.kind === 'assign' && e.to === 'office:fern')
     assert.equal(mission.status, valid ? 'done' : 'failed')

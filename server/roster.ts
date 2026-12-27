@@ -106,12 +106,28 @@ export function saveRoster(roster: Roster, change: unknown, directory?: string) 
   return commitRoster(next, directory)
 }
 
+// Windows may briefly deny replacing a file while a reader is closing it.
+// Keep the synchronous commit boundary and never unlink the previous snapshot.
+export function replaceSnapshot(temporary: string, file: string, replace = renameSync) {
+  for (let delay = 2; ; delay *= 2) {
+    try {
+      replace(temporary, file)
+      return
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (process.platform !== 'win32' || delay > 32 || !['EPERM', 'EACCES', 'EBUSY'].includes(code ?? ''))
+        throw error
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay)
+    }
+  }
+}
+
 export function commitRoster(value: Roster, directory?: string) {
   const next = checkRoster(value)
   if (directory) {
     const file = join(directory, 'roster.json')
     writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 })
-    renameSync(file + '.tmp', file)
+    replaceSnapshot(file + '.tmp', file)
   }
   return next
 }

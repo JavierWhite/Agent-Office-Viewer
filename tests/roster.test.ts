@@ -7,11 +7,29 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { createApi } from '../server/api.ts'
 import { Dispatch } from '../server/dispatch.ts'
+import { replaceSnapshot } from '../server/roster.ts'
 import { configureCrew, crew, defaults, member } from '../src/data/crew.ts'
 import type { OfficeState } from '../src/types/atlas.ts'
 
 const artist = { action: 'add', name: 'Mira', role: 'Lighting artist', lead: 'office:pixel', harness: 'Codex' }
 const clear = () => configureCrew({ additions: [], removed: [] })
+
+test('snapshot replacement retries only transient Windows locks and reports real errors', () => {
+  let attempts = 0
+  const locked = Object.assign(new Error('locked'), { code: 'EPERM' })
+  const commit = () => replaceSnapshot('temporary', 'saved', () => {
+    if (!attempts++) throw locked
+  })
+  if (process.platform === 'win32') commit()
+  else assert.throws(commit, locked)
+  assert.equal(attempts, process.platform === 'win32' ? 2 : 1)
+  let permanent = 0
+  assert.throws(() => replaceSnapshot('temporary', 'saved', () => {
+    permanent++
+    throw Object.assign(new Error('missing'), { code: 'ENOENT' })
+  }), /missing/)
+  assert.equal(permanent, 1)
+})
 
 test('local Settings API persists a new specialist, delegates to that identity and preserves archived credits', async (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'office-team-'))

@@ -76,7 +76,7 @@ export function compactCheck(text: string, max: number) {
 
 // Require the same ordered measurements, including signs, case-sensitive
 // units, percentages and qualifiers. A shorter rewrite is always optional.
-function constraints(text: string) {
+export function constraints(text: string) {
   const normalized = percentileNotation(comparisonNotation(unitNotation(text))).replaceAll('<=', '≤').replaceAll('>=', '≥')
     .replace(/([<>=≤≥])\s+(?=[+−-]?\d)/g, '$1')
   return normalized.split(/\s+/).map(s => s.replace(/^[([]+|[.,;:!?)\]]+$/g, ''))

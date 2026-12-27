@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { readdirSync, mkdirSync, readFileSync, existsSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { readdirSync, mkdirSync, readFileSync, existsSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { atlas, crew, leads, configureCrew, reserved, staffing, type Member } from '../src/data/crew.ts'
-import { commitRoster, loadRoster, saveRoster } from './roster.ts'
+import { commitRoster, loadRoster, replaceSnapshot, saveRoster } from './roster.ts'
 import { IdleCleanup } from './idleCleanup.ts'
 import { AgentTools } from './agentTools.ts'
 import { isToolId } from '../src/types/agentTools.ts'
@@ -24,28 +24,12 @@ import { contributions, synthesis } from './credits.ts'
 import { completeLocal, DirectChat } from './dialogue.ts'
 import { isBlocked, leadReply, speakerTask, unusable, waitingFor } from './swarmHandoff.ts'
 import {
-  checklistDefect, checklistRequest, checklistSubject, checklistText, claimsCompletion, compactCheck, contributionKey, decisionTerms, distinctWork, finalGuidance, firstHandoff, missingChoice, missingSubject, namedLeadLine, reopensApproval,
+  checklistDefect, checklistRequest, checklistSubject, checklistText, claimsCompletion, compactCheck, constraints, contributionKey, decisionTerms, distinctWork, finalGuidance, firstHandoff, missingChoice, missingSubject, namedLeadLine, reopensApproval,
   keepsRequestedLimits, orderedTeam, preservesCheck, requestedChecks, singleViewTask, submissionKey, submittedChecklist, swarmFormat, withoutAttribution, wordCount,
 } from './swarmFormat.ts'
 import { StaffingElection } from './staffingVote.ts'
 
 type Assignment = { agent: Member; brief: string }
-
-// Windows may briefly deny replacing a file while a reader is closing it.
-// Keep the synchronous commit boundary and never unlink the previous history.
-function replaceHistory(temporary: string, file: string) {
-  for (let delay = 2; ; delay *= 2) {
-    try {
-      renameSync(temporary, file)
-      return
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code
-      if (process.platform !== 'win32' || delay > 32 || !['EPERM', 'EACCES', 'EBUSY'].includes(code ?? ''))
-        throw error
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay)
-    }
-  }
-}
 
 function clean(value: unknown, n: number) {
   return typeof value === 'string' ? value.trim().slice(0, n) : ''
@@ -358,7 +342,7 @@ export class Dispatch {
       const temporary = file + '.tmp'
       try {
         writeFileSync(temporary, JSON.stringify(records), { mode: 0o600 })
-        replaceHistory(temporary, file)
+        replaceSnapshot(temporary, file)
       } catch {
         try { unlinkSync(temporary) } catch { /* Best effort after a failed write. */ }
         throw new LocalTaskError('Could not save task history. Check office storage and close any open history file.')
@@ -859,22 +843,25 @@ export class Dispatch {
               })))
             continue
           }
-          // Ask the original automatic local planner to shorten only the
-          // outstanding briefs in one bounded call. Never cut a sentence.
+          // The original automatic local planner edits only outstanding
+          // briefs. Never truncate an assignment or replace a valid one.
           const lengthy = misses.filter(job => limits.brief && validCorrection(job.brief) &&
             wordCount(job.brief) > limits.brief)
-          // A correction may itself be partial. For a multi-brief Atlas
-          // failure make one final request for just the still-overlong IDs.
+          // A single remaining brief can also fail the first shortening.
+          // Atlas gets one last targeted repair with the protected qualifiers.
           let outstanding = lengthy
-          const attempts = agent === atlas && lengthy.length > 1 ? 2 : 1
+          const attempts = agent === atlas ? 2 : 1
           for (let pass = 0; outstanding.length && pass < attempts; pass++) {
             const raw = publicText(await ask(agent, 'Shortening assignments',
               'Return just JSON {"assignments":[{"name":"...","brief":"..."}]} for the given names only.' +
               ' Preserve each assignment as a concise verb phrase in at most ' +
-              cap + ' words. Aim for ' + Math.min(pass ? 3 : 5, cap) + ' words. ' +
+              cap + ' words. ' + (pass
+                ? 'The prior edit failed validation. Keep every listed qualifier and measurement in order. Omit filler and explanations. '
+                : 'Aim for ' + Math.min(5, cap) + ' words. ') +
               'Preserve numbers, conditions and required topics. Use only the given names. Assignment data: ' +
               JSON.stringify(outstanding.map(job => ({
                 name: job.agent.name, role: job.agent.role, brief: publicText(job.brief, task), required: checks.get(job.agent.name),
+                qualifiers: pass && !wrongTopic(job) ? constraints(publicText(job.brief, task)) : undefined,
               }))) + '\nFill only the empty briefs in this JSON. No commentary.\n' +
               JSON.stringify({ assignments: outstanding.map(job => ({ name: job.agent.name, brief: '' })) }),
               'shorten', true).catch(missedCorrection), task)
