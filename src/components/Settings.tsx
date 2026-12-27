@@ -10,6 +10,7 @@ import type { AtlasController } from '../hooks/useAtlas'
 import { tools, type RosterChange } from '../types/atlas'
 import { Portrait } from './Portrait'
 import { Icon } from './Icon'
+import type { SetupState } from '../hooks/useSetup'
 import { ZonePicker } from './ZonePicker'
 import { Integrations } from './Integrations'
 import { AgentManager } from './AgentManager'
@@ -28,6 +29,7 @@ const sections = [
 ] as const
 
 interface Props {
+  setup?: SetupState
   navigation: ReturnType<typeof useDashboardTabs>
   session: OfficeSession | null
   configureSession: () => void
@@ -41,7 +43,7 @@ interface Props {
   setZone: (zone: string) => void
 }
 
-export function Settings({ navigation, office, live, zone, setZone, agents, capacity, setCapacity, connection, session, configureSession }: Props) {
+export function Settings({ setup, navigation, office, live, zone, setZone, agents, capacity, setCapacity, connection, session, configureSession }: Props) {
   const { state, hash } = useLocation()
   const current = sections.find(([id]) => hash === '#' + id)?.[0] ?? (state?.plugin ? 'integrations' : 'session')
   const [resident, select] = useState<string>(() => typeof state?.resident === 'string' ? state.resident : 'office:atlas')
@@ -99,6 +101,29 @@ export function Settings({ navigation, office, live, zone, setZone, agents, capa
         <section hidden={current !== 'session'} className="panel">
           <div className="panel-head"><h2>Session &amp; privacy</h2><Icon name="shield" /></div>
           <div className="setting-input"><ZonePicker zone={zone} setZone={setZone} /></div>
+          {setup && <div className="session-summary">
+            <div className="settings-row">
+              <h3>Startup &amp; updates</h3>
+              <button type="button" className="control" id="setup-open" onClick={setup.open}>Open setup</button>
+            </div>
+            <p role="status">{setup.saved
+              ? 'Remembered launch mode · ' + (setup.saved === 'live' ? 'Live' : 'Demo')
+              : 'Ask which mode to open at launch.'}</p>
+            {setup.saved && <button type="button" className="control" id="setup-forget" onClick={setup.forget}>
+              Forget remembered mode
+            </button>}
+            <div className="setup-prefs">
+              <label><input type="checkbox" checked={setup.updates}
+                onChange={event => setup.notify(event.target.checked)} />Check GitHub for updates at launch</label>
+            </div>
+            <div className="settings-row">
+              <span>{setup.version ? 'Agent Office v' + setup.version : 'Agent Office'} · GitHub Releases</span>
+              <button type="button" className="control" id="setup-check" onClick={setup.checkUpdates} disabled={setup.checking}>
+                {setup.checking ? 'Checking…' : 'Check for updates'}
+              </button>
+            </div>
+            {setup.updateMessage && <p role="status">{setup.updateMessage}</p>}
+          </div>}
           <div className="session-summary">
             {session ? <>
               <div className="settings-row">
@@ -115,7 +140,7 @@ export function Settings({ navigation, office, live, zone, setZone, agents, capa
                 <div><dt>Startup prompt</dt><dd>{session.remember ? 'Skip' : 'Ask at startup'}</dd></div>
               </dl>
               <p>System reports cover the whole computer. Readings stay in memory for up to five minutes and clear when you turn reports off or close the last Live window.</p>
-            </> : <p role="status">Session options unavailable. Reconnect to the updated Agent Office server and reload.</p>}
+            </> : <p role="status">Demo uses sample data. Open setup and connect live to manage session options.</p>}
           </div>
         </section>
         {current === 'tabs' && <TabEditor {...navigation} />}
@@ -156,7 +181,7 @@ export function Settings({ navigation, office, live, zone, setZone, agents, capa
             <strong>Manage roles, skills and models</strong>
             <p>Live mode loads your local roster and the session feeds selected in Integrations.</p>
           </div>
-          <button type="button" className="control" onClick={() => connection.connect(true, connection.range)}>
+          <button type="button" className="control" onClick={setup?.open ?? configureSession}>
             Switch to Live
           </button>
         </div>}

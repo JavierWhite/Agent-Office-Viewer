@@ -1,0 +1,55 @@
+.setup-screen {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: clamp(22px, 5vw, 68px);
+}
+.setup-wrap { width: min(100%, 1090px); min-width: 0; }
+.setup-brand { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+.setup-brand h1.display { font-size: 22px; letter-spacing: -.035em; }
+.setup-brand canvas { width: 32px; }
+.setup-brand span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.setup-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 70px);
+}
+.setup-scene { width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+.setup-actions { min-width: 0; display: grid; gap: 19px; }
+.setup-actions h2 { font-weight: 740; font-size: clamp(25px, 3vw, 34px); line-height: 1.15; letter-spacing: -.035em; }
+.setup-actions p { line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; text-wrap: pretty; }
+.setup-actions p.setup-error { color: var(--health-bad); }
+.setup-option .control {
+  width: 100%; display: flex; align-items: center; justify-content: center;
+  gap: 10px; min-height: 46px; margin-bottom: 7px; border: 1px solid var(--edge);
+  border-radius: 8px; background: var(--paper); font-size: 16px; font-weight: 720;
+}
+.setup-option .control:hover { border-color: var(--ink); background: var(--hover); }
+#setup-demo { background: var(--gold); color: var(--contrast); border-color: transparent; }
+#setup-demo:hover { filter: brightness(1.05); }
+.setup-tools { border-block: 1px solid var(--line); padding: 6px 0 14px; }
+#setup-detect {
+  display: flex; align-items: center; min-height: 38px;
+  gap: 7px; color: var(--accent-ink); font-weight: 700;
+}
+#setup-detect:hover { text-decoration: underline; text-underline-offset: 3px; }
+.setup-tools dl { display: grid; gap: 4px; margin-block: 12px; }
+.setup-tools dl div { display: flex; justify-content: space-between; }
+.setup-tools dd { color: var(--muted); }
+.setup-prefs { display: grid; gap: 6px; }
+.setup-prefs label, .settings-grid .setup-prefs label {
+  display: flex; align-items: center; gap: 10px; min-height: 30px;
+  cursor: pointer; color: var(--ink); font-weight: 550;
+}
+.setup-prefs input { width: 17px; height: 17px; flex: none; accent-color: var(--gold); }
+#setup-forget { justify-self: start; }
+@media (max-width: 770px) {
+  .setup-wrap { max-width: 440px; }
+  .setup-brand { margin-bottom: 16px; }
+  .setup-brand h1.display { font-size: 19px; }
+  .setup-brand canvas { width: 26px; }
+  .setup-body { grid-template-columns: minmax(0,1fr); gap: 18px; }
+  .setup-actions { gap: 14px; }
+  .setup-scene { height: clamp(100px, 20svh, 170px); object-fit: cover; object-position: 50% 46%; }
+}

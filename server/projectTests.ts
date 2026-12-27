@@ -18,33 +18,22 @@ export async function pickFolder() {
   picking = true
   try {
     return await new Promise<string>((resolve, reject) => {
-      const pwsh = join(dirname(process.execPath), '..', '..', 'native', 'powershell', 'pwsh.exe')
-      const modern = existsSync(pwsh)
-      const script = modern
-        ? [
-            '$ErrorActionPreference="Stop"',
-            'Add-Type -AssemblyName PresentationFramework',
-            '[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)',
-            '$dialog=[Microsoft.Win32.OpenFolderDialog]::new()',
-            '$dialog.Title="Select a project for Atlas"',
-            'if($dialog.ShowDialog()){[Console]::Write($dialog.FolderName)}',
-          ]
-        : [
-            '$ErrorActionPreference="Stop"',
-            'Add-Type -AssemblyName System.Windows.Forms',
-            '[System.Windows.Forms.Application]::EnableVisualStyles()',
-            '[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)',
-            '$dialog=[System.Windows.Forms.FolderBrowserDialog]::new()',
-            '$dialog.Description="Select a project for Atlas"',
-            '$dialog.ShowNewFolderButton=$false',
-            '$owner=[System.Windows.Forms.Form]::new()',
-            '$owner.TopMost=$true',
-            'if($dialog.ShowDialog($owner) -eq "OK"){[Console]::Write($dialog.SelectedPath)}',
-            '$dialog.Dispose()',
-            '$owner.Dispose()',
-          ]
+      const script = [
+        '$ErrorActionPreference="Stop"',
+        'Add-Type -AssemblyName System.Windows.Forms',
+        '[System.Windows.Forms.Application]::EnableVisualStyles()',
+        '[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)',
+        '$dialog=[System.Windows.Forms.FolderBrowserDialog]::new()',
+        '$dialog.Description="Select a project for Atlas"',
+        '$dialog.ShowNewFolderButton=$false',
+        '$owner=[System.Windows.Forms.Form]::new()',
+        '$owner.TopMost=$true',
+        'if($dialog.ShowDialog($owner) -eq "OK"){[Console]::Write($dialog.SelectedPath)}',
+        '$dialog.Dispose()',
+        '$owner.Dispose()',
+      ]
       execFile(
-        modern ? pwsh : join(system, 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+        join(system, 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
         ['-NoProfile', '-NonInteractive', '-STA', '-Command', script.join(';')],
         { windowsHide: true, timeout: 180000, encoding: 'utf8' },
         (err, stdout) => {
@@ -78,19 +67,14 @@ function binary(tool: 'python' | 'go' | 'cargo') {
   const dirs = (process.env.PATH || '')
     .split(delimiter)
     .filter((p) => isAbsolute(p) && !/[\\/]Microsoft[\\/]WindowsApps[\\/]?$/i.test(p))
-  if (win && tool === 'python') dirs.push(join(dirname(process.execPath), '..', '..', 'python'))
   return dirs.map((dir) => join(dir, executable)).find((file) => existsSync(file))
 }
 function packageTool(id: 'pnpm' | 'npm') {
   const file = id === 'pnpm' ? 'pnpm.mjs' : 'npm-cli.js'
-  for (const dir of [
-    dirname(process.execPath),
-    ...(process.env.PATH || '').split(delimiter).filter(isAbsolute),
-  ]) {
-    for (const root of [dir, dirname(dir)]) {
-      const path = join(root, 'node_modules', id, 'bin', file)
-      if (existsSync(path)) return path
-    }
+  // Only resolve runners under an explicit PATH entry, never an adjacent download.
+  for (const dir of (process.env.PATH || '').split(delimiter).filter(isAbsolute)) {
+    const path = join(dir, 'node_modules', id, 'bin', file)
+    if (existsSync(path)) return path
   }
 }
 

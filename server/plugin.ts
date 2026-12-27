@@ -1,8 +1,8 @@
 import type { Plugin } from 'vite'
-import { createApi } from './api.ts'
+import { createSetup } from './setup.ts'
 
 export function officeFeed(): Plugin {
-  const serve = createApi()
+  const serve = createSetup()
   return {
     name: 'local-agent-office',
     configureServer(server) {

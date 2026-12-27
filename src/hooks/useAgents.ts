@@ -51,7 +51,7 @@ function merge(previous: Agent[], incoming: Agent[]) {
 }
 export function useAgents(offline = false) {
   const [filters, setFilters] = useState(initialFilters)
-  const [live, setLive] = useState(() => !offline && localStorage.getItem('office.mode') !== 'demo')
+  const [live, setLive] = useState(!offline)
   const office = useAtlas(live)
   const [range, setRange] = useState<Range>(savedRange)
   const registry = useCharacters(live)
@@ -73,7 +73,6 @@ export function useAgents(offline = false) {
   }
   function connect(next: boolean, nextRange: Range) {
     if (offline) return
-    localStorage.setItem('office.mode', next ? 'live' : 'demo')
     localStorage.setItem('office.range', nextRange)
     if (live !== next || range !== nextRange) {
       setFeed(empty)

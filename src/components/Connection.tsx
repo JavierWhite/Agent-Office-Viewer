@@ -5,14 +5,15 @@ import { Icon } from './Icon'
 
 type State = ReturnType<typeof useAgents>['connection']
 
-export function Connection({ state, reset }: { state: State; reset: () => void }) {
+export function Connection({ state, reset, showDemo }: { state: State; reset: () => void; showDemo: () => void }) {
   const { live, range, loading, error, sources, connect } = state
   const dialog = useRef<HTMLDialogElement>(null)
   const [choice, choose] = useState(live)
   const [period, setPeriod] = useState(range)
   function apply() {
     if (live !== choice || period !== range) reset()
-    connect(choice, period)
+    if (choice) connect(true, period)
+    else showDemo()
     dialog.current?.close()
   }
   return (
@@ -112,8 +113,7 @@ export function Connection({ state, reset }: { state: State; reset: () => void }
               </div>
             ) : (
               <p>
-                Explore a sample office with 25 agents across six departments. Demo mode does not read local
-                sessions.
+                Explore a sample team. This closes the live view and clears any remembered launch mode.
               </p>
             )}
             <button className="control submit w-full" onClick={apply}>

@@ -2,11 +2,10 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { join, extname } from 'node:path'
 import { readWebModel } from './webModel.ts'
-import { createApi } from './api.ts'
-import { readFeed } from './feed.ts'
+import { createSetup } from './setup.ts'
 
 const dist = join(import.meta.dirname, '..', 'dist')
-const api = createApi()
+const api = createSetup()
 const types: Record<string, string> = {
   '.mp3': 'audio/mpeg',
   '.png': 'image/png',
@@ -44,21 +43,17 @@ const server = createServer((req, res) => {
 })
 server.once('close', api.close)
 server.on('error', (err: NodeJS.ErrnoException) => {
-  if (err.code === 'EADDRINUSE') process.exit(0)
+  if (err.code === 'EADDRINUSE') {
+    console.error('Port ' + port + ' is busy. Close the other instance or choose a different AGENT_OFFICE_PORT.')
+    process.exit(1)
+  }
   throw err
 })
 const port = Number(process.env.AGENT_OFFICE_PORT || 5180)
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  console.error('AGENT_OFFICE_PORT must be a port number from 1 to 65535.')
+  process.exit(1)
+}
 server.listen(port, '127.0.0.1', () => {
-  // Start saved local grants and idle monitoring even before the first tab connects.
-  api.start()
   console.log('Agent Office is listening at http://127.0.0.1:' + port)
-  // Keep native session metadata warm even when the browser is closed.
-  const monitor = async () => {
-    try {
-      await readFeed('day')
-    } finally {
-      setTimeout(monitor, 10000).unref()
-    }
-  }
-  void monitor()
 })

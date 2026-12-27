@@ -27,24 +27,20 @@ import { useServices } from './hooks/useServices'
 import { ServerRoom } from './components/ServerRoom'
 import { OfficeClock, savedZone } from './components/OfficeClock'
 import { Settings } from './components/Settings'
-import { openSession, SessionChoices } from './components/SessionChoices'
+import { Setup } from './components/Setup'
+import { useSetup, type SetupState } from './hooks/useSetup'
+import { SessionChoices } from './components/SessionChoices'
 import type { OfficeSession } from './types/sessionOptions'
 import { useDashboardTabs } from './hooks/useDashboardTabs'
 import './settings.css'
 
 export function App() {
-  const [session, setSession] = useState<OfficeSession | null>()
-  useEffect(() => {
-    let alive = true
-    openSession().then(value => { if (alive) setSession(value) })
-      .catch(() => { if (alive) setSession(null) })
-    return () => { alive = false }
-  }, [])
-  if (session === undefined) return <p className="shell" role="status">Opening Agent Office…</p>
-  return <Office initial={session} />
+  const setup = useSetup()
+  if (setup.session === undefined) return <Setup setup={setup} />
+  return <Office key={setup.session ? 'live' : 'demo'} initial={setup.session} setup={setup} />
 }
 
-function Office({ initial }: { initial: OfficeSession | null }) {
+function Office({ initial, setup }: { initial: OfficeSession | null; setup: SetupState }) {
   const { agents, visible, filters, changeFilters, connection, labels, office, workflow, sessions, rename, setGender, dress } =
     useAgents(!initial)
   const { live, loading, error, sources, range } = connection
@@ -60,11 +56,12 @@ function Office({ initial }: { initial: OfficeSession | null }) {
       shared.revision > localSession.revision)) setSession(shared)
   }, [shared, localSession])
   function configureSession() {
-    if (live && office.connected) {
+    if (!live) return setup.open()
+    if (office.connected) {
       setSettings(true)
       return
     }
-    // Demo has no session stream. Re-read shared choices before presenting consent.
+    // Re-read choices if the live stream is reconnecting.
     void fetch('/api/session', {
       headers: { 'X-Agent-Office': '1' }, cache: 'no-store', signal: AbortSignal.timeout(4500),
     }).then(async res => {
@@ -201,18 +198,25 @@ function Office({ initial }: { initial: OfficeSession | null }) {
               </button>
               {initial ? <Connection
                 state={connection}
+                showDemo={() => void setup.enter('demo', false)}
                 reset={() => {
                   setFeed(false)
                   select(undefined)
                 }}
-              /> : <button className="control" onClick={() => location.reload()}>Retry connection</button>}
+              /> : <button className="mode control" onClick={setup.open} title="Open setup to connect live">
+                <Icon name="demo" size={20} /> Demo mode <Icon name="down" size={15} />
+              </button>}
               </div>
           </div>
         </div>
       </header>
       <main className="shell" id="office-content" tabIndex={-1}>
-        {!initial && <div className="feed-state" role="alert">
-          Session settings unavailable. Only the demo is open. Reconnect to the updated local server before using Live.
+        {setup.release && <div className="feed-state" role="status">
+          <Icon name="bell" />
+          <a href={setup.release.url} className="underline" target="_blank" rel="noreferrer">
+            Agent Office {setup.release.latest} is available on GitHub
+          </a>
+          <button type="button" aria-label="Dismiss update" onClick={setup.dismiss}><Icon name="close" /></button>
         </div>}
         {session?.warning && <div className="feed-state" role="alert">{session.warning}</div>}
         {live && (loading || error || warnings.length > 0) && (
@@ -313,7 +317,7 @@ function Office({ initial }: { initial: OfficeSession | null }) {
             <ServerRoom view={services} zone={zone} retry={office.reconnect} />
           } />
           <Route path="/settings" element={
-            <Settings navigation={navigation} office={office} live={live} connection={connection} zone={zone} setZone={changeZone}
+            <Settings setup={setup} navigation={navigation} office={office} live={live} connection={connection} zone={zone} setZone={changeZone}
               session={session} configureSession={configureSession}
               agents={agents} capacity={capacity} setCapacity={setCapacity} />
           } />
