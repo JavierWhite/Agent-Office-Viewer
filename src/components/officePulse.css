@@ -1,0 +1,70 @@
+.office-pulse {
+  display: flex; align-items: flex-start; gap: 10px;
+  margin: -5px 0 14px; font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.office-pulse details { flex: 1; min-width: 0; }
+.office-pulse summary, .office-pulse summary span, .meeting-entry, .meeting-room header,
+.meeting-room label, .meeting-speaker, .meeting-facts {
+  display: flex; align-items: center; gap: 7px;
+}
+.office-pulse summary, .meeting-entry {
+  padding: 6px 12px; min-height: 38px; border-radius: 7px;
+  background: var(--paper); border: 1px solid var(--line); font-weight: 700; cursor: pointer;
+}
+.office-pulse summary { gap: 16px; list-style: none; }
+.office-pulse summary::-webkit-details-marker { display: none; }
+.office-pulse summary span { white-space: nowrap; }
+.office-pulse .pulse-speed { margin-left: auto; color: var(--muted); }
+.office-pulse .pulse-model { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.office-pulse .pulse-warning { color: var(--health-warning); }
+.office-pulse details[open] summary { border-radius: 7px 7px 0 0; }
+.office-pulse details[open] .pulse-caption svg { transform: rotate(180deg); }
+.pulse-body { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; border: 1px solid var(--line); border-top: none; border-radius: 0 0 7px 7px; padding: 14px; background: var(--paper); line-height: 1.6; }
+.pulse-body h3 { font-weight: 800; }
+.pulse-body small, .meeting-room header p, .meeting-room footer, .meeting-facts { color: var(--muted); font-size: 12px; }
+.pulse-body a { font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.pulse-body > small, .pulse-runs { grid-column: 1 / -1; }
+.pulse-runs { border-top: 1px solid var(--line); padding-top: 10px; overflow-wrap: anywhere; max-height: 195px; overflow: auto; }
+.meeting-entry { border-color: var(--edge); }
+.meeting-entry span { font-size: 11px; color: var(--health-good); }
+.meeting-entry:hover, .office-pulse summary:hover { background: var(--hover); }
+.meeting-room {
+  width: min(94vw, 680px); max-height: 92dvh; margin: auto; overflow-y: auto;
+  border: 1px solid var(--edge); border-radius: 12px; background: var(--paper); color: var(--ink);
+}
+.meeting-room::backdrop { background: #080817b8; }
+.meeting-room header, .meeting-room label, .meeting-room section, .meeting-room footer { padding: 13px 18px; }
+.meeting-room header { justify-content: space-between; }
+.meeting-room h2 { font-size: 21px; font-weight: 800; }
+.meeting-room label { padding-top: 0; font-weight: 700; }
+.meeting-room select { flex: 1; min-width: 0; padding: 6px; border-radius: 5px; background: var(--pale); border: 1px solid var(--line); }
+.meeting-stage { position: relative; isolation: isolate; background: #29243d; }
+.meeting-stage svg { width: 100%; display: block; }
+.meeting-stage button {
+  position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center;
+  color: #fff; font-weight: 800; line-height: 1.3; font-size: 12px;
+}
+.meeting-stage .portrait { border: 2px solid #18182d; box-shadow: 0 3px #17172d; }
+.meeting-stage button span:last-child { padding: 2px 7px; background: #17172d; border-radius: 4px; margin-top: -2px; }
+.meeting-stage button[aria-pressed=true] .portrait, .meeting-stage button:hover .portrait { border-color: var(--gold); }
+.meeting-stage button[aria-pressed=true] span:last-child { background: var(--gold); color: #17172d; }
+.meeting-speaker h3 { margin-right: auto; font-size: 16px; font-weight: 800; }
+.meeting-speaker { min-height: 34px; }
+.meeting-facts { margin-top: 9px; gap: 6px 16px; flex-wrap: wrap; }
+.meeting-facts b { color: var(--ink); }
+.meeting-facts time { margin-left: auto; }
+.meeting-room blockquote { margin-top: 12px; border-left: 3px solid var(--gold); background: var(--pale); padding: 10px; overflow-wrap: anywhere; white-space: pre-line; }
+.meeting-room footer { border-top: 1px solid var(--line); }
+@media (max-width: 900px) {
+  .office-pulse { flex-wrap: wrap; }
+  .office-pulse .pulse-model { display: none; }
+  .pulse-body { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 720px) {
+  .office-pulse details { flex-basis: 100%; }
+  .office-pulse summary { flex-wrap: wrap; gap: 6px 12px; }
+  .pulse-body { grid-template-columns: 1fr; }
+  .meeting-entry { width: 100%; justify-content: center; }
+  .meeting-stage .portrait { width: clamp(27px, 7vw, 42px) !important; height: clamp(27px, 7vw, 42px) !important; }
+  .meeting-stage button { font-size: 11px; }
+}

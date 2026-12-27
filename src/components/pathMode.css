@@ -1,0 +1,19 @@
+.path-mode {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 700;
+  width: fit-content;
+  flex-wrap: wrap;
+}
+.path-mode > span { color: var(--muted); margin-right: 5px; }
+.path-mode button {
+  padding: 5px 9px;
+  min-height: 34px;
+  border-radius: 6px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.path-mode button:hover { background: var(--hover); }
+.path-mode button[aria-pressed=true] { background: var(--ink); color: var(--paper); }

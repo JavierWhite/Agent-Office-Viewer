@@ -1,0 +1,120 @@
+.project-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  margin-top: 15px;
+  padding: 9px 12px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.project-picker legend {
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0 5px;
+}
+.project-picker legend span,
+.project-picker [role='status'] {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.project-picker button,
+.project-actions,
+.project-runner,
+.project-trust {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.project-actions {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.project-actions button {
+  min-height: 32px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.project-picker .project-select {
+  padding: 5px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--pale);
+  text-decoration: none;
+}
+.project-picker .project-select:hover:not(:disabled) {
+  background: var(--hover);
+}
+.project-path,
+.project-picker [role='alert'],
+.project-preview {
+  overflow-wrap: anywhere;
+}
+.project-recent {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 5px;
+}
+.project-stack {
+  color: var(--muted);
+}
+.project-preview {
+  border-block: 1px solid var(--line);
+}
+.project-preview > summary {
+  padding-block: 8px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.project-preview .path-mode {
+  margin: 2px 0 9px;
+}
+.project-preview .hr-directory {
+  max-height: min(220px, 32vh);
+  margin-bottom: 8px;
+  overscroll-behavior: contain;
+}
+.project-picker input[type='text'],
+.project-preview input[type='search'],
+.project-runner select {
+  width: 100%;
+  min-width: 0;
+  background: var(--base);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+.project-runner {
+  white-space: nowrap;
+}
+.project-runner select {
+  flex: 1;
+}
+.project-trust {
+  align-items: start;
+  padding: 9px;
+  background: var(--pale);
+  border-left: 3px solid var(--gold);
+  line-height: 1.4;
+  cursor: pointer;
+}
+.project-trust input {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  accent-color: var(--gold);
+}
+@media (max-width: 420px) {
+  .project-picker {
+    padding-inline: 8px;
+  }
+  .project-runner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+}

@@ -1,0 +1,62 @@
+.usage { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.usage .panel-head { height: auto; min-height: 54px; gap: 8px; flex-wrap: wrap; padding-block: 8px; }
+.usage-state, .usage-note, .usage-pools { padding: 14px 18px; }
+.usage-state { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.usage-pools { display: grid; gap: 12px; border-bottom: 1px solid var(--line); }
+.usage-pool { display: grid; align-items: center; grid-template-columns: auto minmax(70px,1fr) auto; gap: 2px 18px; }
+.usage-pool strong { font-size: 16px; }
+.usage-pool strong span { font-weight: 500; margin-inline-start: 6px; font-size: 13px; }
+.usage-pool b { font-size: 17px; }
+.usage-pool small { grid-column: 1 / -1; }
+.usage small, .usage-note, .usage-head, .usage-pool strong span, .usage-editor p, .usage dt { color: var(--muted); }
+.usage small { display: block; font-size: 12px; font-weight: 550; }
+.usage-track { height: 8px; border-radius: 2px; background: var(--pale); overflow: hidden; }
+.usage-track i { display: block; height: 100%; background: var(--health-good); }
+.usage .usage-tabs { display: flex; gap: 2px; }
+.usage-tabs button { height: 32px; padding: 0 12px; font-size: 13px; font-weight: 700; border-radius: 5px; }
+.usage-tabs button:hover, .usage-row button:hover { background: var(--hover); }
+.usage-tabs button[aria-pressed=true], .usage-editor [type=submit] { background: var(--gold); color: var(--contrast); }
+.usage-totals { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); }
+.usage-totals > div { padding: 14px 18px; border-right: 1px solid var(--line); }
+.usage-totals > div:last-child { border: 0; }
+.usage dt { font-size: 13px; }
+.usage dd { font-size: clamp(18px, 2vw, 26px); font-weight: 750; letter-spacing: -.03em; }
+.usage-grid { display: grid; grid-template-columns: 1.35fr 1fr 1.1fr 1.1fr .95fr 1.25fr; gap: 12px; align-items: start; padding: 12px 18px; border-top: 1px solid var(--line); }
+.usage-head { font-size: 12px; background: var(--pale); font-weight: 700; padding-block: 8px; }
+.usage-row > div > span { position: absolute; clip-path: inset(50%); }
+.usage-row .usage-track { height: 4px; margin-top: 6px; }
+.usage-row .usage-track i { background: var(--health-warning); }
+.usage a, .usage-row button { font-size: 13px; font-weight: 750; color: var(--health-warning); display: inline-flex; align-items: center; gap: 4px; }
+.usage-row button { min-height: 30px; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.usage-note { border-top: 1px solid var(--line); font-size: 12px; display: grid; gap: 4px; }
+.usage-editor { margin: auto; background: var(--paper); color: var(--ink); width: min(480px,94vw); max-height: 92dvh; overflow-y: auto; }
+.usage-editor::backdrop { background: #0c0d1fc9; }
+.usage-editor form { padding: 18px; display: grid; gap: 12px; }
+.usage-editor fieldset div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.usage-editor fieldset { min-width: 0; }
+.usage-editor legend { font-weight: 750; margin-bottom: 6px; }
+.usage-editor input { display: block; width: 100%; min-width: 0; margin-top: 4px; padding: 8px; background: var(--pale); border: 1px solid var(--edge); border-radius: 5px; }
+.usage-editor footer { display: flex; gap: 10px; justify-content: flex-end; }
+.usage-editor p, .usage-editor label { font-size: 13px; }
+@media (max-width: 930px) {
+  .usage-grid { font-size: 13px; gap: 10px; }
+  .usage-totals > div { padding: 12px; }
+  .usage-pool { grid-template-columns: 1fr auto; }
+  .usage-pool .usage-track { grid-column: 1 / -1; grid-row: 2; margin-block: 6px; }
+}
+@media (max-width: 800px) {
+  .usage-head { display: none; }
+  .usage-row { grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 12px; }
+  .usage-row > div > span { position: static; clip-path: none; display: block; color: var(--muted); font-size: 12px; }
+  .usage-totals { grid-template-columns: 1fr 1fr; row-gap: 1px; background: var(--line); }
+  .usage-totals > div { background: var(--paper); }
+  .usage-totals > div:nth-child(2n) { border: 0; }
+}
+@media (max-width: 530px) {
+  .usage .panel-head, .usage-pools, .usage-note { padding-inline: 12px; }
+  .usage-tabs button { padding-inline: 9px; }
+  .usage-pool strong span { display: block; margin: 0; }
+  .usage-pool b { font-size: 15px; }
+  .usage-editor input { font-size: 16px; }
+  .usage .panel-head h2 { font-size: 23px; }
+}

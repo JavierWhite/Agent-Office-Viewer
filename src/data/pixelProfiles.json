@@ -1,0 +1,102 @@
+[
+  {
+    "id": "forge",
+    "male": true
+  },
+  {
+    "id": "nova",
+    "male": false
+  },
+  {
+    "id": "byte",
+    "male": true
+  },
+  {
+    "id": "flux",
+    "male": true
+  },
+  {
+    "id": "helm",
+    "male": true
+  },
+  {
+    "id": "echo",
+    "male": false
+  },
+  {
+    "id": "scout",
+    "male": true
+  },
+  {
+    "id": "pip",
+    "male": false
+  },
+  {
+    "id": "pixel",
+    "male": false
+  },
+  {
+    "id": "atlas",
+    "male": true
+  },
+  {
+    "id": "iris",
+    "male": false
+  },
+  {
+    "id": "milo",
+    "male": true
+  },
+  {
+    "id": "fern",
+    "male": false
+  },
+  {
+    "id": "dash",
+    "male": true
+  },
+  {
+    "id": "ruby",
+    "male": false
+  },
+  {
+    "id": "kit",
+    "male": true
+  },
+  {
+    "id": "reef",
+    "male": true
+  },
+  {
+    "id": "aegis",
+    "male": false
+  },
+  {
+    "id": "finn",
+    "male": true
+  },
+  {
+    "id": "tide",
+    "male": false
+  },
+  {
+    "id": "lyra",
+    "male": false
+  },
+  {
+    "id": "cosmo",
+    "male": true
+  },
+  {
+    "id": "orion",
+    "male": true
+  },
+  {
+    "id": "vega",
+    "male": false
+  },
+  {
+    "id": "luna",
+    "male": false
+  }
+]

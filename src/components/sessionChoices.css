@@ -1,0 +1,63 @@
+.session-dialog.panel {
+  width: min(532px, calc(100vw - 24px));
+  color: var(--ink);
+  margin: auto;
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.session-dialog::backdrop { background: #070a15cf; }
+.session-dialog .panel-head { height: 60px; padding-inline: 22px 14px; }
+.session-dialog .panel-head h2 { font-size: 20px; }
+.session-body fieldset label:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.session-body fieldset label strong { font-weight: 700; }
+.session-body fieldset input { width: 20px; height: 20px; }
+.session-actions button { padding-inline: 10px; }
+.session-actions button:hover { background: var(--hover); border-radius: 7px; }
+.session-actions button.control:hover { color: var(--contrast); background: var(--gold); }
+.session-dialog .panel-head button { padding: 6px; border-radius: 6px; }
+.session-dialog .panel-head button:hover { background: var(--hover); }
+.session-body { display: grid; gap: 16px; padding: 18px 22px 22px; }
+.session-body p, .session-body small { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.session-body small { display: block; margin-top: 3px; font-weight: 500; }
+.session-body fieldset { min-width: 0; border-block: 1px solid var(--line); }
+.session-body label, .session-notice, .session-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.session-body fieldset label { padding: 13px 0; }
+.session-body label { cursor: pointer; line-height: 1.35; }
+.session-body fieldset label + label { border-top: 1px solid var(--line); }
+.session-body fieldset label > span { flex: 1; }
+.session-body fieldset svg, .session-notice svg { color: var(--health-warning); align-self: start; }
+.session-body input { accent-color: var(--health-good); width: 18px; height: 18px; flex: none; }
+.session-notice { align-items: start; }
+.session-body .remember-session { font-weight: 650; font-size: 13px; }
+.session-body [role="alert"] { color: var(--health-bad); }
+.session-actions { justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.session-actions button { font-weight: 700; font-size: 13px; min-height: 40px; }
+.session-actions .control { color: var(--contrast); background: var(--gold); }
+.session-actions .control:hover { filter: brightness(1.06); }
+.settings-grid .session-summary { border-top: 1px solid var(--line); display: grid; gap: 6px; padding: 16px 18px; }
+.session-summary button { display: flex; align-items: center; justify-content: space-between; font-weight: 700; text-align: left; }
+.session-summary button:hover { color: var(--health-warning); }
+@media (max-width: 500px), (max-height: 660px) {
+  .session-body { gap: 12px; padding: 12px 14px 16px; }
+  .session-body fieldset label { padding: 10px 0; }
+  .session-body fieldset label > svg { display: none; }
+  .session-body label { gap: 9px; }
+  .session-actions > button { flex: 1 1 auto; }
+}
+.workflow-summary { font-size: 13px; overflow-wrap: anywhere; color: var(--ink); }
+.workflow-summary summary { cursor: pointer; font-weight: 700; padding-block: 4px; }
+.workflow-summary p, .workflow-summary ul { margin-block: 5px; line-height: 1.45; }
+.workflow-summary ul { padding-inline-start: 18px; list-style: disc; }
+.workflow-summary strong, .workflow-dialog legend { color: var(--ink); font-weight: 700; }
+.workflow-dialog .session-body { gap: 12px; }
+.workflow-brief { overflow-wrap: anywhere; }
+.workflow-sources { display: flex; gap: 10px 16px; flex-wrap: wrap; padding-block: 8px 12px; font-size: 13px; border-top: 1px solid var(--line); }
+.workflow-sources strong { width: 100%; }
+.workflow-dialog .workflow-sources label { padding: 0; border: 0; gap: 6px; overflow-wrap: anywhere; }
+.workflow-dialog legend { padding-inline-end: 8px; font-size: 13px; }
+.workflow-dialog .session-actions .control:disabled { opacity: .6; }

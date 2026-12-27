@@ -1,0 +1,62 @@
+{
+  "nova": {
+    "cloth": "#20192d",
+    "facing": "#78284f",
+    "accent": "#ff4569"
+  },
+  "luna": {
+    "cloth": "#50253f",
+    "facing": "#aa4745",
+    "accent": "#ffa86f"
+  },
+  "echo": {
+    "cloth": "#201e32",
+    "facing": "#514674",
+    "accent": "#c28fff"
+  },
+  "pip": {
+    "cloth": "#40162d",
+    "facing": "#982747",
+    "accent": "#ffbe64"
+  },
+  "pixel": {
+    "cloth": "#28174c",
+    "facing": "#633b90",
+    "accent": "#e291ff"
+  },
+  "iris": {
+    "cloth": "#561e42",
+    "facing": "#ae496a",
+    "accent": "#ffadbf"
+  },
+  "fern": {
+    "cloth": "#133933",
+    "facing": "#296452",
+    "accent": "#8de4ad"
+  },
+  "ruby": {
+    "cloth": "#4b142a",
+    "facing": "#9d2239",
+    "accent": "#ffd075"
+  },
+  "aegis": {
+    "cloth": "#1c223d",
+    "facing": "#394385",
+    "accent": "#ffc268"
+  },
+  "tide": {
+    "cloth": "#112a42",
+    "facing": "#125167",
+    "accent": "#63e5e0"
+  },
+  "lyra": {
+    "cloth": "#291e49",
+    "facing": "#523c81",
+    "accent": "#81b9ff"
+  },
+  "vega": {
+    "cloth": "#172140",
+    "facing": "#325698",
+    "accent": "#7ae4ff"
+  }
+}

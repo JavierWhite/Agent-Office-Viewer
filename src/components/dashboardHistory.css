@@ -1,0 +1,21 @@
+.hr-inbox-tabs { display: flex; align-items: stretch; }
+.hr-inbox-tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1; min-width: 0; font-weight: 700; padding: 9px 2px; }
+.hr-inbox-tabs button+button { border-left: 1px solid var(--line); }
+.hr-inbox-tabs button:hover { background: var(--hover); }
+.hr-inbox-tabs button[aria-expanded=true] { background: var(--review-selected); box-shadow: inset 0 -2px var(--review-focus); }
+.hr-inbox-tabs span { padding: 1px 7px; background: var(--line); border-radius: 6px; font-size: 12px; }
+.hr-inbox-tabs button:first-child span { background: var(--gold); color: var(--contrast); }
+.hr-inbox-panel { border-top: 1px solid var(--line); padding: 16px 20px; display: grid; gap: 18px; }
+.hr-inbox-panel .hr-actions { justify-content: space-between; }
+.hr-inbox-panel ul { max-height: 260px; overflow-y: auto; margin: 8px 0; }
+.hr-inbox-panel li { display: flex; align-items: center; gap: 16px; padding: 8px 4px; border-top: 1px solid var(--line); }
+.hr-inbox-panel li > div { flex: 1; }
+.hr-inbox-panel small { display: block; color: var(--muted); text-transform: capitalize; }
+.hr-inbox-panel .hr-confirm { margin-top: 10px; }
+.hr-inbox-panel [role=status] { color: var(--hr-attention); font-weight: 700; }
+@media(max-width:620px){
+  .hr-inbox-tabs button { flex-wrap: wrap; gap: 4px; font-size: 12px; }
+  .hr-inbox-tabs svg { display: none; }
+  .hr-inbox-tabs span { font-size: 11px; padding: 1px 4px; }
+  .hr-inbox-panel { padding: 12px; }
+}

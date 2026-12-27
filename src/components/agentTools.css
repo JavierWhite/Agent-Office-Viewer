@@ -1,0 +1,56 @@
+.agent-tools {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  padding: 0 13px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.team-manager .agent-tools { grid-column: 1 / -1; }
+.agent-tools summary, .agent-tools .tool-title, .agent-tools .tool-usage, .tool-history > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.agent-tools summary { cursor: pointer; padding: 11px 0; font-weight: 750; }
+.agent-tools summary::-webkit-details-marker { display: none; }
+.agent-tools[open] summary svg { transform: rotate(180deg); }
+.agent-tools small, .agent-tools p, .tool-history > div {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.agent-tools .tool-history > div {
+  display: flex;
+  justify-content: start;
+  align-items: baseline;
+  padding-top: 5px;
+  color: var(--ink);
+}
+.tool-history time { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+.agent-tools > p { padding-bottom: 10px; }
+.tool-row, .tool-history { padding: 11px 0; border-top: 1px solid var(--line); }
+.agent-tools .tool-row p, .agent-tools .tool-history p { margin-top: 4px; }
+.agent-tools .tool-usage { margin-top: 5px; flex-wrap: wrap; }
+.tool-usage small span { display: block; }
+.tool-usage button { min-height: 32px; font-weight: 650; text-decoration: underline; font-size: 13px; }
+.agent-tools [data-state=ready], .agent-tools [data-state=connected] { color: var(--health-good); font-weight: 700; }
+.agent-tools [data-state=disconnected], .agent-tools [role=alert] { color: var(--health-bad); }
+.agent-tools button:disabled { opacity: .55; cursor: default; }
+.tool-switch {
+  flex: 0 0 44px;
+  padding: 3px;
+  border-radius: 20px;
+  border: 1px solid var(--edge);
+  background: var(--pale);
+  cursor: pointer;
+}
+.tool-switch span { display: block; height: 18px; width: 18px; border-radius: 50%; background: var(--muted); }
+.tool-switch[aria-checked=true] { background: var(--gold); }
+.tool-switch[aria-checked=true] span { margin-left: auto; background: var(--contrast); }
+.agent-tools :is(summary,button):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.screen-tools small { font-size: 13px; color: var(--muted); }

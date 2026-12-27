@@ -1,0 +1,163 @@
+.office-clock {
+  display: grid;
+  justify-items: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 102px;
+  padding: 4px 8px;
+  background: var(--pale);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.office-clock strong { display: flex; gap: 5px; align-items: center; }
+.office-clock small { font-size: 11px; color: var(--muted); max-width: 114px; overflow: hidden; text-overflow: ellipsis; }
+.settings-grid {
+  max-width: 1160px; margin: 0 auto; display: grid; gap: 20px; align-items: start;
+  grid-template-columns: minmax(220px, 25%) minmax(0, 1fr);
+}
+.settings-content { display: grid; min-width: 0; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.settings-content [hidden] { display: none; }
+.settings-menu { position: sticky; top: 15px; }
+.settings-menu > div + div { padding: 8px; display: grid; gap: 3px; }
+.settings-menu a, .settings-add summary, .settings-row, .session-summary dl div, .tab-editor li,
+.tab-editor button, .tab-summary { display: flex; gap: 10px; align-items: center; }
+.settings-menu a, .settings-add summary { font-weight: 700; padding: 12px; border-radius: 6px; }
+.settings-menu a:hover, .settings-add summary:hover { background: var(--hover); }
+.settings-menu a[aria-current] { color: var(--contrast); background: var(--gold); }
+.settings-menu a small { margin-left: auto; font-variant-numeric: tabular-nums; }
+.settings-add summary { cursor: pointer; padding: 14px 18px; }
+.settings-add p[role=status] { padding: 0 18px 14px; }
+.settings-row { justify-content: space-between; flex-wrap: wrap; padding-bottom: 6px; }
+.settings-row h3 { font-size: 16px; font-weight: 750; }
+.settings-row .control { background: var(--gold); color: var(--contrast); padding: 6px 12px; }
+.settings-row .control:hover { color: var(--contrast); border-color: currentColor; }
+.session-summary dl { border-block: 1px solid var(--line); margin: 6px 0; }
+.session-summary dl div { padding: 13px 0; justify-content: space-between; }
+.session-summary dl div + div { border-top: 1px solid var(--line); }
+.session-summary dd { color: var(--muted); font-size: 13px; text-align: right; }
+.tab-editor p { padding: 14px 18px 6px; }
+.tab-summary { padding: 4px 18px 12px; font-size: 13px; color: var(--muted); }
+.tab-summary span:first-child { color: var(--health-good); }
+.tab-editor li { border-top: 1px solid var(--line); padding: 7px 14px; cursor: grab; user-select: none; }
+.tab-grip { display: flex; align-items: center; min-height: 36px; touch-action: none; }
+.tab-editor li[data-target=true] { background: var(--hover); box-shadow: inset 3px 0 var(--health-warning); }
+.tab-grip, .tab-editor li[data-hidden=true] strong, .tab-editor small { color: var(--muted); }
+.tab-editor strong { flex: 1; }
+.tab-editor li button:first-of-type svg { transform: rotate(180deg); }
+.tab-editor button { min-height: 36px; justify-content: center; font-weight: 700; font-size: 13px; }
+.tab-editor button:not(.icon-btn) { border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; gap: 6px; }
+.tab-editor button:not(.icon-btn):hover { background: var(--hover); border-color: var(--edge); }
+.tab-editor li > :last-child { width: 75px; text-align: center; }
+.tab-editor li[data-hidden=true] button:last-child { color: var(--health-good); }
+.tab-editor p[role=alert] { color: var(--health-bad); }
+.settings-grid :is(label,form) { display: grid; gap: 6px; font-weight: 700; }
+.settings-grid form,.settings-grid .setting-input { padding: 18px; gap: 14px; }
+.settings-grid form :is(input,select),.settings-grid .setting-input select {
+  display: block; width: 100%; min-width: 0; padding: 9px; border: 1px solid var(--edge);
+  border-radius: 6px; background: var(--pale); font-weight: 500;
+}
+.settings-grid :is(.add-agent,.settings-reserve) .control:last-of-type { background: var(--gold); color: var(--contrast); }
+.settings-status,.settings-grid p,.settings-team small { color: var(--muted); font-weight: 500; font-size: 13px; }
+.settings-status { padding: 12px 18px; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.settings-team header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: var(--pale); padding: 8px 18px; border-block: 1px solid var(--line);
+}
+.settings-team h3 { font-weight: 800; min-width: 0; overflow-wrap: anywhere; }
+.settings-team > div { display: flex; align-items: center; gap: 10px; margin: 0 18px; padding: 10px 0; }
+.settings-team > div+div { border-top: 1px solid var(--line); }
+.settings-team > div > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.settings-team small { display: block; }
+.settings-team button { min-height: 34px; padding: 6px 10px; font-size: 13px; border: 1px solid var(--line); border-radius: 6px; }
+.settings-team button:hover:enabled { background: var(--hover); }
+.team-size { display: flex; align-items: center; text-align: center; font-variant-numeric: tabular-nums; font-weight: 750; }
+.team-size > span { min-width: 36px; }
+.team-size button { display: grid; place-items: center; background: var(--paper); width: 36px; min-height: 36px; padding: 0; border-color: var(--edge); }
+.team-busy { font-size: 13px; font-weight: 700; color: var(--health-warning); }
+.settings-reserve { width: min(410px, 94vw); margin: auto; max-height: 90dvh; padding: 0; overflow-y: auto; color: var(--ink); }
+.reserve-details, .settings-reserve footer { display: flex; align-items: center; gap: 12px; padding: 16px 18px; overflow-wrap: anywhere; }
+.settings-reserve > p { margin: 0 18px 14px; color: var(--ink); font-size: 14px; }
+.settings-reserve p[role=alert] { color: var(--health-bad); }
+.settings-reserve footer { flex-wrap: wrap; justify-content: end; background: var(--pale); border-top: 1px solid var(--line); }
+@media(max-width: 760px) {
+  .settings-grid { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .settings-menu { position: static; }
+  .settings-menu .panel-head { display: none; }
+  .settings-menu > div + div { grid-template-columns: repeat(3,minmax(0,1fr)); padding: 5px; }
+  .settings-menu a { padding: 5px; min-height: 44px; font-size: 13px; text-align: center; justify-content: center; line-height: 1.2; }
+  .settings-menu a :is(svg,small) { display: none; }
+  .tab-editor li { padding: 4px 8px; gap: 4px; font-size: 13px; }
+  .tab-editor li > svg { display: none; }
+  .tab-grip { width: 24px; justify-content: center; }
+  .tab-editor li > :last-child { width: 64px; }
+  .tab-editor button { min-height: 40px; }
+  .tab-editor .icon-btn { min-width: 36px; }
+  .settings-team > div { margin: 0 9px; gap: 6px; }
+  .settings-team header { padding-inline: 9px; }
+  .settings-team button { min-height: 42px; }
+  .team-size button { width: 42px; }
+}
+
+.capacity .panel-head span, .capacity-row small { color: var(--muted); font-size: 12px; }
+.capacity-summary { display: grid; gap: 8px; padding: 14px 16px; }
+.capacity-counts { display: grid; gap: 3px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.capacity-summary strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+.capacity-summary p { line-height: 1.5; }
+.capacity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 12px;
+  border-block: 1px solid var(--line);
+}
+.capacity-row + .capacity-row { border-top: none; }
+.capacity-row strong, .capacity-row small { display: block; overflow-wrap: anywhere; }
+.capacity-row strong { font-size: 13px; }
+.capacity-row .team-size > span { font-size: 13px; min-width: 40px; }
+.capacity-row .team-size button { border: 1px solid var(--edge); border-radius: 6px; }
+.capacity-row .team-size button:enabled:hover { background: var(--pale); }
+.capacity button:disabled { opacity: .5; cursor: default; }
+
+/* Shared resident settings in the profile drawer and team workspace. */
+.team-manager, .integration-body { padding: 14px 18px; }
+.team-manager { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 12px; border-bottom: 1px solid var(--line); }
+.team-manager > form { grid-column: 1 / -1; }
+.agent-config, .agent-config label, .profile-action { display: grid; gap: 7px; min-width: 0; }
+.agent-config, .settings-grid form.agent-config {
+  padding: 13px; gap: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper);
+}
+.agent-config header, .config-row, .integration-item, .integration-links a, .skill-tags {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+}
+.agent-config header, .integration-title, .integration-item, .integration-links a { justify-content: space-between; }
+.agent-config label, .team-manager label { font-size: 13px; font-weight: 700; }
+.agent-config :is(input, select):not([type=checkbox]), .team-manager > label select {
+  width: 100%; min-width: 0; background: var(--pale); color: var(--ink); border: 1px solid var(--edge);
+  padding: 9px; border-radius: 6px; font-size: 14px; font-weight: 500;
+}
+.agent-config small, .profile-action small, .integrations small { color: var(--muted); font-size: 13px; font-weight: 500; }
+.agent-config [role=alert], .integrations [role=alert] { color: var(--health-bad); }
+.skill-tags { flex-wrap: wrap; }
+.skill-tags:empty { display: none; }
+.skill-tags button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.skill-tags svg { flex-shrink: 0; }
+.config-row .control, .team-manager .control { font-size: 13px; min-height: 38px; flex-shrink: 0; }
+.agent-config .control.primary-config { background: var(--gold); color: var(--contrast); }
+.agent-config .control.primary-config:hover { border-color: var(--contrast); box-shadow: 0 0 0 1px var(--gold); }
+.reset-config { text-decoration: underline; font-size: 13px; }
+.integrations h3 { font-weight: 750; }
+.integration-body > p { margin: 6px 0 10px; line-height: 1.45; }
+.settings-grid .feed-row { display: flex; align-items: center; gap: 9px; min-height: 35px; font-size: 14px; }
+.settings-grid label.feed-row input { accent-color: var(--gold); width: 16px; height: 16px; flex: none; }
+.feed-row small { margin-left: auto; text-align: right; }
+.integration-title { padding-top: 13px; margin-top: 10px; border-top: 1px solid var(--line); }
+.integration-item { padding: 9px 0; overflow-wrap: anywhere; border-top: 1px solid var(--line); font-size: 14px; }
+.integration-item small { display: block; }
+.integration-links { display: grid; margin-top: 14px; border-top: 1px solid var(--line); }
+.integration-links a { font-size: 14px; padding-top: 12px; font-weight: 650; }
+.integration-links a:hover { text-decoration: underline; }
+@media(max-width: 600px) {
+  .team-manager { grid-template-columns: minmax(0,1fr); }
+  .agent-config .config-row:has(.reset-config) { flex-wrap: wrap; }
+}

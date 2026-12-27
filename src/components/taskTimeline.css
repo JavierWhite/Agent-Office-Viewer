@@ -1,0 +1,45 @@
+.task-trace { display: grid; gap: 5px; min-width: 0; }
+.trace-chart {
+  display: flex;
+  height: 42px;
+  gap: 2px;
+  margin-block: 3px;
+  border-bottom: 1px solid var(--line);
+  background: repeating-linear-gradient(to bottom, transparent 0 13px, var(--line) 13px 14px);
+}
+.trace-chart span { display: flex; flex: 1; flex-direction: column; justify-content: end; }
+.trace-chart i { background: var(--review-focus); }
+.trace-chart .trace-issues { background: var(--hr-warning); }
+.trace-filter { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); gap: 0 10px; }
+.trace-filter button {
+  min-height: 34px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.trace-filter button:hover { color: var(--ink); }
+.trace-filter button[aria-pressed=true] { color: var(--review-focus); border-color: currentColor; }
+.hr-events li { position: relative; }
+.hr-events li::before {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  top: 10px;
+  left: 1px;
+}
+.hr-events li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  width: 1px;
+  top: 17px;
+  bottom: -10px;
+  left: 4px;
+  background: var(--line);
+}
+.hr-events li[data-kind=issue]::before { background: var(--hr-warning); }
+.hr-events li[data-kind=assign]::before { background: var(--review-focus); }
+.hr-events li:is([data-kind=work],[data-kind=result])::before { background: var(--hr-good); }

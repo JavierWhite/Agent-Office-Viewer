@@ -1,0 +1,34 @@
+.clock-trigger:hover time, .clock-trigger[aria-expanded=true] time { border-color: var(--ink); }
+.zone-trigger, .zone-head, .zone-summary { display:flex; align-items:center; gap:8px; }
+.zone-trigger { font-weight:700; width:100%; }
+.zone-trigger small { margin-left:auto; overflow-wrap:anywhere; color:var(--muted); }
+.zone-menu {
+  position:fixed; margin:0; inset:auto; width:min(520px, 100vw - 16px);
+  max-height:calc(100dvh - 16px); overflow-y:auto; overscroll-behavior:contain;
+  color:var(--ink); background:var(--paper); border:2px solid var(--edge);
+  padding:14px; border-radius:14px; box-shadow:0 10px 35px #0004, 2px 3px var(--shadow);
+  font-size:14px; text-align:left; white-space:normal;
+}
+.zone-menu .zone-head { margin-bottom:10px; }
+.zone-head strong { font-size:17px; margin-right:auto; }
+.zone-head button, .zone-summary button, .zone-menu input {
+  background:var(--pale); border:1px solid var(--line); padding:6px 10px; border-radius:7px;
+}
+.zone-menu input { width:100%; font-size:16px; }
+.zone-menu button { font-weight:700; }
+.zone-head button[aria-pressed=true], .zone-summary button { color:var(--contrast); background:var(--gold); }
+.zone-summary { justify-content:space-between; margin-top:12px; overflow-wrap:anywhere; }
+.zone-summary small { display:block; color:var(--muted); font-size:13px; }
+.zone-menu p { font-size:13px; margin:8px 0; color:var(--muted); }
+.zone-results { max-height:136px; overflow:auto; }
+.zone-results button { display:block; width:100%; text-align:left; font-weight:500; padding:6px; }
+.zone-results button:hover, .zone-head button:hover { background:var(--hover); color:var(--ink); }
+.zone-map { position:relative; overflow:hidden; border-radius:9px; background:linear-gradient(#162b49,#11213a); }
+.zone-map svg { display:block; width:100%; aspect-ratio:360/178; cursor:crosshair; }
+.zone-map > div, .zone-map > span { position:absolute; bottom:5px; display:flex; gap:4px; }
+.zone-map > div { right:5px; }
+.zone-map > span { left:5px; padding:2px 6px; font-size:12px; pointer-events:none; }
+.zone-map button, .zone-map > span { border-radius:5px; background:#0c172abb; color:white; }
+.zone-map button { width:29px; height:29px; font-size:17px; border:1px solid #c7dcff77; }
+.zone-map button:disabled { opacity:.5; }
+.zone-map button:hover { background:#435f82; }

@@ -1,0 +1,14 @@
+.idle-cleanup .panel-head small { font-weight: 700; color: var(--muted); }
+.idle-cleanup form { font-size: 14px; }
+.idle-cleanup p { line-height: 1.45; }
+.idle-cleanup .config-row { flex-wrap: wrap; gap: 12px; }
+.idle-cleanup .control:enabled { color: var(--contrast); background: var(--gold); }
+.idle-cleanup .control:disabled { color: var(--muted); cursor: default; }
+.idle-cleanup p[role=alert] { color: var(--health-bad); }
+.idle-timers { border-top: 1px solid var(--line); padding: 14px 18px; font-size: 14px; }
+.idle-timers p { margin-top: 4px; }
+.idle-timers ul { max-height: 190px; overflow-y: auto; margin-top: 8px; }
+.idle-timers li { display: flex; gap: 8px; justify-content: space-between; padding-block: 6px; }
+.idle-timers li + li { border-top: 1px solid var(--line); }
+.idle-timers li span { overflow-wrap: anywhere; }
+.idle-timers li strong { font-variant-numeric: tabular-nums; white-space: nowrap; }

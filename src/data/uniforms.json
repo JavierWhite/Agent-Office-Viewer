@@ -1,0 +1,32 @@
+{
+  "Dev": {
+    "cloth": "#222441",
+    "facing": "#38326b",
+    "accent": "#28f4ef"
+  },
+  "Management": {
+    "cloth": "#272737",
+    "facing": "#9d2037",
+    "accent": "#f5c568"
+  },
+  "Art": {
+    "cloth": "#382254",
+    "facing": "#744082",
+    "accent": "#ffd482"
+  },
+  "QA": {
+    "cloth": "#276457",
+    "facing": "#814b31",
+    "accent": "#d6e880"
+  },
+  "Security Reviewer": {
+    "cloth": "#132945",
+    "facing": "#22617a",
+    "accent": "#f9ce85"
+  },
+  "Research": {
+    "cloth": "#e1ebf4",
+    "facing": "#a6bed3",
+    "accent": "#583c93"
+  }
+}
