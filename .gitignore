@@ -37,6 +37,10 @@ secrets.json
 *.db
 *.blend*
 *.png
+!docs/screenshots/office.png
+!docs/screenshots/profile.png
+!docs/screenshots/welcome.png
+!docs/screenshots/settings.png
 *.webp
 *.jpg
 *.glb

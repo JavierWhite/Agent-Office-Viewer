@@ -2,7 +2,39 @@
 
 A local React dashboard for observing sessions and managing a team at a pixel office. The demo has 25 fictional residents across six departments. Live mode reads local Codex, Claude Code, OpenCode and custom snapshot metadata. Harness, model and deployment are separate fields.
 
-## Run locally
+![Agent Office in demo mode with the six departments, team filters and agent roster](docs/screenshots/office.png)
+
+**Watch the office.** Filter by team, harness or model, then select a desk or name to inspect the agent. The screenshots use fictional demo data with the clock set to UTC.
+
+## Quick start
+
+Choose a package under **Releases** on GitHub. Verify it against the published SHA256SUMS.txt before opening it. The release packages include Node.js. No developer tools or AI accounts are required for the demo.
+
+| Platform | Package | How to start |
+| --- | --- | --- |
+| Windows x64 | Setup.exe | Install for your account. Start Agent Office from the Start menu or desktop shortcut. |
+| Windows x64 | Portable.zip | Extract the whole ZIP to a folder you control. Open **Agent Office.exe**. |
+| Ubuntu x64 or WSL2 | ubuntu-x64.tar.gz | Extract the archive, open the Agent-Office directory in a terminal and run `./Agent-Office.sh`. Visit the local address it prints. |
+
+On Windows, **Desktop** opens a dedicated Edge or Chrome app window. **Web** uses your default browser. Both use a loopback server. The Windows launchers are unsigned, so Windows may display an unknown-publisher warning. The installer requires the previous version to be uninstalled first. The portable build stores some preferences in your Windows and browser profiles.
+
+**Try demo** starts offline. **Connect live** enables local session access. **Detect local tools** checks the executable search path and a local Ollama catalog on request. Install and configure your own tools separately for real tasks. Updates are optional. An update check contacts GitHub for release information and never installs software.
+
+![First launch with Demo, Live and local tool detection, both preference checkboxes off](docs/screenshots/welcome.png)
+
+## Explore the dashboard
+
+**Agent details** shows the selected agent's role, harness, software and deployment. For example, choosing Dev highlights that team and lets you open Forge's profile. Use Escape to return to the roster.
+
+![Forge's profile next to the highlighted Dev department](docs/screenshots/profile.png)
+
+**Settings** lets you revisit setup, choose the clock's time zone, change dashboard navigation and manage updates. Connect live to change session privacy options.
+
+![Settings showing Session and privacy, launch preferences and optional update checks](docs/screenshots/settings.png)
+
+When finished, stop the server from its Windows launcher or press Ctrl+C on Ubuntu. Closing a browser tab alone leaves the backend running. For Ubuntu under WSL2 the server sees Linux sessions. Enter a Linux project path manually. If Windows localhost forwarding is unavailable, open the address from Ubuntu. Never expose the server on your network.
+
+## Run from source
 
 Review the source before installing dependencies. The privacy scanner uses only Node.js 24.
 
@@ -14,7 +46,7 @@ Use a trusted source tree and pnpm. Package manager commands can automatically i
     pnpm build
     node server/start.ts
 
-Open [Agent Office](http://127.0.0.1:5180/) on the same machine. Stop the server with Ctrl+C. Set AGENT_OFFICE_PORT before startup to choose a different port. For development run `pnpm dev`. The Windows launcher needs PowerShell 7 and Edge or Chrome.
+Open [Agent Office](http://127.0.0.1:5180/) on the same machine. Stop the server with Ctrl+C. Set AGENT_OFFICE_PORT before startup to choose a different port. For development run `pnpm dev`. The source checkout's Windows developer launcher needs PowerShell 7 and Edge or Chrome.
 
     pwsh -NoProfile -File ./server/desktop.ps1 -DryRun
     pwsh -NoProfile -File ./server/desktop.ps1
@@ -28,13 +60,13 @@ Startup choices control local task history, metrics, system sampling and smaller
 
 In text swarms, set separate word limits for assignments, specialist responses and the final answer. Unsatisfied limits block submissions. Checklist checks and explicitly distinct contributions are compared for repeated wording. This is a text check and cannot detect every paraphrase.
 
-Choose Demo or Live in Data sources. Live is the default. You can choose active sources in Settings, filter the roster, inspect an agent and use Escape to close details. The desktop window and browser use the same origin and server when opened at the same address. Stored preferences depend on the browser profile.
+First launch asks you to choose Demo or Live. Remembering a choice is optional. You can choose active sources in Settings, filter the roster, inspect an agent and use Escape to close details. The desktop window and browser use the same origin and server when opened at the same address. Stored preferences depend on the browser profile.
 
-The local server checks session metadata in the background, even when Demo is selected. To try Demo without accessing your session data, use a dedicated account or a static preview of an isolated build without the local API. Native source overrides are CODEX_HOME, CLAUDE_CONFIG_DIR, OPENCODE_DB and AGENT_OFFICE_DIR. Recent session counts can be partial. The source panel discloses limits.
+A fresh Demo session does not initialize the live backend. Once a client connects live, the backend stays active until stopped. Switching views does not end other sessions or cancel work. Source filters apply to the activity feed. Live usage reports may read totals across all supported tools. Use a trusted single-user machine. Loopback and same-origin checks do not authenticate individual local users. Do not share or tunnel the server. Native source overrides are CODEX_HOME, CLAUDE_CONFIG_DIR, OPENCODE_DB and AGENT_OFFICE_DIR. Recent session counts can be partial. The source panel discloses limits.
 
 Management and chat are optional. Atlas can call installed Codex, Claude Code and OpenCode tools. Hosted requests may send task content using your own sign-in. Local inference requires a running Ollama installation and the configured local model. Review the chosen route, permissions and project before submitting work. Project tests and builds can execute code under your account. Use trusted projects only.
 
-## Source-only edition
+## Public pixel edition
 
 Canvas sprites supply both the office and profile images. The character production registry starts empty. This copy omits production artwork, generated portraits, review plates, private generation tooling, 3D fitting-room pilots, music and custom fonts. The original dependency lock is preserved.
 
@@ -52,4 +84,10 @@ The test suite uses synthetic data, temporary Git repositories and loopback serv
 
 The source check scans the working files and also inspects the Git index and reachable history when the project has its own repository. The build check independently inspects dist. Treat any failure or incomplete check as a publication hold. Manually inspect the complete diff and repository metadata before sharing. Automated checks cannot certify the absence of secrets.
 
-The source-only edition uses the repository's [MIT license](LICENSE). Third-party dependencies retain their own licenses. The private edition's models, portraits, music and other media are excluded.
+See the [local release and offline Sandbox guide](packaging/README.md) for building packages, QA and the branch policy.
+
+## Contributors and license
+
+AI coding contributors include **OpenAI Codex** and **Anthropic Claude Code**. See [contributors](CONTRIBUTORS.md) for attribution.
+
+The public edition uses the repository's [MIT license](LICENSE). Third-party dependencies retain their own licenses. The private edition's models, portraits, music and other media are excluded.
