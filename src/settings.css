@@ -103,6 +103,25 @@
 .capacity-counts { display: grid; gap: 3px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .capacity-summary strong { font-size: 14px; font-variant-numeric: tabular-nums; }
 .capacity-summary p { line-height: 1.5; }
+.wing-plan { display: grid; gap: 3px; max-width: 390px; width: 100%; margin: 4px auto; }
+.wing-plan > div { display: grid; gap: 3px; height: 9px; }
+.wing-plan i { background: var(--muted); opacity: .56; border-radius: 1px; }
+.wing-plan .shaft { background: var(--line); opacity: 1; }
+.wing-plan .wing { background: var(--gold); opacity: 1; }
+.wing-title, .wing-controls, .wing-controls > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wing-controls { gap: 12px; margin: 2px 0 6px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.wing-controls > div { flex: 1 1 125px; justify-content: center; gap: 8px; }
+.wing-controls strong { font-size: 13px; }
+.wing-title .control { flex: none; }
+.wing-controls > div + div { border-left: 1px solid var(--line); }
+.wing-controls .team-size button { border: 1px solid var(--edge); border-radius: 6px; }
+.wing-controls .team-size > span { min-width: 28px; font-variant-numeric: tabular-nums; }
 .capacity-row {
   display: flex;
   align-items: center;

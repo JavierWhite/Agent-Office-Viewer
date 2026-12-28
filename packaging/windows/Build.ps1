@@ -3,10 +3,15 @@
 param(
     [Parameter(Mandatory)][ValidateSet('Launcher','Installer')][string] $Mode,
     [Parameter(Mandatory)][string] $Output,
-    [string] $Archive
+    [string] $Archive,
+    [ValidateNotNull()][scriptblock] $Signer,
+    [ValidateNotNullOrEmpty()][string] $ExpectedPublisher
 )
 
 $ErrorActionPreference = 'Stop'
+if ($PSBoundParameters.ContainsKey('Signer') -or $PSBoundParameters.ContainsKey('ExpectedPublisher')) {
+    if (-not $Signer -or [string]::IsNullOrWhiteSpace($ExpectedPublisher)) { throw 'Supply both Signer and ExpectedPublisher.' }
+}
 $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $compiler)) { throw 'The Windows .NET Framework x64 compiler is required.' }
 if (-not [IO.Path]::IsPathFullyQualified($Output) -or (Test-Path -LiteralPath $Output)) {
@@ -63,9 +68,23 @@ function Invoke-OfficeCompiler([string]$Name, [string]$Target, [string[]]$Resour
         '/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.IO.Compression.dll',
         '/r:Microsoft.CSharp.dll', "$temp\Version.cs", "$PSScriptRoot\Common.cs")
     $parameters += $Resources
-    $parameters += if ($Name -eq 'LAUNCH') { "$PSScriptRoot\Launcher.cs" } else { "$PSScriptRoot\Setup.cs" }
+    if ($Name -eq 'LAUNCH') {
+        $parameters += @("$PSScriptRoot\Launcher.cs", "$PSScriptRoot\ServerLifetime.cs")
+    } else {
+        $parameters += "$PSScriptRoot\Setup.cs"
+    }
     & $compiler @parameters
     if ($LASTEXITCODE -ne 0) { throw "Compilation failed for $Name." }
+    # Sign each binary before hashing the ZIP or embedding the uninstaller.
+    # Only a release operator can provide a signer. No credentials in this project.
+    if ($Signer) {
+        & $Signer $Target
+        $signature = Get-AuthenticodeSignature -LiteralPath $Target
+        if ($signature.Status -ne 'Valid' -or $signature.SignatureType -ne 'Authenticode' -or
+            $signature.SignerCertificate.Subject -cne $ExpectedPublisher -or -not $signature.TimeStamperCertificate) {
+            throw "Missing or invalid timestamped publisher signature for $Name."
+        }
+    }
 }
 
 try {

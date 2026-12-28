@@ -6,6 +6,7 @@ import { stripVTControlCharacters } from 'node:util'
 import type { ProjectSpec, ProjectInfo, TestResult } from '../src/types/atlas.ts'
 import { object, parse } from './session.ts'
 import { invocation, LocalTaskError } from './runner.ts'
+import { onShutdown } from './shutdown.ts'
 import { crew } from '../src/data/crew.ts'
 import { projectRoot, contains, writable, type Workspace } from './projectFiles.ts'
 
@@ -220,6 +221,8 @@ function execute(work: Workspace, id: Runner, signal: AbortSignal, report: (s: s
     TMPDIR: work.scratch,
   })
   return new Promise<TestResult>((resolve) => {
+    let halt = () => {}
+    const release = onShutdown(() => halt())
     const child = spawn(program, args, {
       cwd: work.folder,
       env,
@@ -252,6 +255,7 @@ function execute(work: Workspace, id: Runner, signal: AbortSignal, report: (s: s
       timedOut = true
       stop()
     }, 120000)
+    halt = stop
     signal.addEventListener('abort', stop, { once: true })
     if (signal.aborted) stop()
     let tail = '',
@@ -289,6 +293,7 @@ function execute(work: Workspace, id: Runner, signal: AbortSignal, report: (s: s
     })
     child.on('close', (code) => {
       clearTimeout(timeout)
+      release()
       signal.removeEventListener('abort', stop)
       const output = stripVTControlCharacters(tail)
       const label = labels[id]

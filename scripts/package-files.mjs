@@ -26,7 +26,7 @@ const server = [
   'agentTools', 'allocation', 'api', 'branchGraph', 'briefRepair', 'characters', 'checklistEvidence',
   'credits', 'dialogue', 'dispatch', 'feed', 'idleCleanup', 'officeMcp', 'officeSession', 'opencode',
   'paths', 'production', 'projectEdits', 'projectFiles', 'projectTests', 'projectWorkflow', 'publicText',
-  'review', 'reviewFiles', 'reviewGit', 'roster', 'runner', 'services', 'session', 'setup', 'snapshots',
+  'review', 'reviewFiles', 'reviewGit', 'roster', 'runner', 'services', 'session', 'setup', 'shutdown', 'snapshots',
   'staffingVote', 'start', 'swarmFormat', 'swarmHandoff', 'systemReport', 'usage', 'usageEvents', 'usageLogs', 'webModel',
 ]
 const types = ['agent', 'agentTools', 'atlas', 'feed', 'idleCleanup', 'production', 'projectWorkflow',

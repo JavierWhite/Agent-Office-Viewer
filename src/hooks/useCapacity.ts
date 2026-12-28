@@ -1,10 +1,14 @@
 import { useState } from 'react'
-import { desksPerRoom, order, type Capacity } from '../engine/layout'
+import { columns, desksPerRoom, order, sides, type Capacity } from '../engine/layout'
 
 function readCapacity(key: string): Capacity {
   const result: Capacity = {}
   try {
     const input = JSON.parse(localStorage.getItem('office.rooms.' + key) || '{}')
+    for (const side of sides) {
+      const count = columns(input?.[side])
+      if (count) result[side] = count
+    }
     for (const team of order) {
       const seats = input?.[team]
       if (Number.isSafeInteger(seats) && seats > desksPerRoom && seats % desksPerRoom === 0) result[team] = seats

@@ -23,14 +23,27 @@ internal static class Setup
         return Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
     }
 
+    static string UserFolder(Environment.SpecialFolder folder)
+    {
+        // GetFolderPath normally returns "" for a missing directory. Never
+        // resolve a shell destination relative to the caller's working folder.
+        string path = Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
+        if (String.IsNullOrWhiteSpace(path) || !Regex.IsMatch(path, @"^[a-zA-Z]:[\\/]"))
+            throw new IOException("A local Windows user folder is unavailable: " + folder);
+        Office.CheckPath(path);
+        return path;
+    }
+
     static string Home()
     {
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", Office.Name);
+        return Path.Combine(UserFolder(Environment.SpecialFolder.LocalApplicationData), "Programs", Office.Name);
     }
 
     static string Shortcut(Environment.SpecialFolder folder)
     {
-        return Path.Combine(Environment.GetFolderPath(folder), Office.Name + ".lnk");
+        string path = Path.Combine(UserFolder(folder), Office.Name + ".lnk");
+        Office.CheckPath(path);
+        return path;
     }
 
     static string UninstallCommand(string root)
@@ -71,12 +84,15 @@ internal static class Setup
     }
 
     // No recursive deletion. Keep user files, modified components and nonempty folders.
-    static void Clean(string root, IEnumerable<string> names, bool verify)
+    static void Clean(string root, IEnumerable<string> names, bool verify, string removerDigest = null)
     {
         var dirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in names) {
             string file = Target(root, name);
-            if (File.Exists(file) && (!verify || Office.HashFile(file) == Files[name])) File.Delete(file);
+            if (File.Exists(file)) {
+                string expected = name == RemoveExe ? removerDigest : Files[name];
+                if (!verify || Office.HashFile(file) == expected) File.Delete(file);
+            }
             for (var dir = Path.GetDirectoryName(file); dir.Length > root.Length; dir = Path.GetDirectoryName(dir))
                 dirs.Add(dir);
         }
@@ -86,25 +102,44 @@ internal static class Setup
         }
     }
 
-    static dynamic Shell()
+    static void RemoveShortcut(Environment.SpecialFolder folder, string digest, bool preflight = false)
     {
-        return Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
+        // Never remove an opted-out desktop link or a user-edited shortcut,
+        // even if it still points to the very same launcher.
+        if (String.IsNullOrEmpty(digest)) return;
+        string path = Shortcut(folder);
+        if (!File.Exists(path) || Office.HashFile(path) != digest) return;
+        if (preflight) {
+            // A locked link should fail before any packaged files disappear.
+            using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+        } else File.Delete(path);
     }
 
-    static void RemoveIntegration(string root)
+    static void ShellEntries(string root, bool preflight)
     {
-        foreach (var folder in new[]{Environment.SpecialFolder.Programs, Environment.SpecialFolder.DesktopDirectory}) {
-            string path = Shortcut(folder);
-            if (!File.Exists(path)) continue;
-            var link = Shell().CreateShortcut(path);
-            if (String.Equals((string)link.TargetPath, Path.Combine(root, Office.Launcher), StringComparison.OrdinalIgnoreCase)
-                && String.IsNullOrEmpty((string)link.Arguments)) File.Delete(path);
+        using (var key = Registry.CurrentUser.OpenSubKey(Key)) {
+            if (key == null || key.GetValue("UninstallString") as string != UninstallCommand(root)) return;
+            foreach (var folder in new[]{Environment.SpecialFolder.Programs, Environment.SpecialFolder.DesktopDirectory})
+                RemoveShortcut(folder, key.GetValue("ShortcutHash" + folder) as string, preflight);
         }
-        bool ours;
-        using (var key = Registry.CurrentUser.OpenSubKey(Key))
-            ours = key != null && (string)key.GetValue("UninstallString") == UninstallCommand(root);
-        if (ours) Registry.CurrentUser.DeleteSubKey(Key, false);
+        if (!preflight) Registry.CurrentUser.DeleteSubKey(Key, false);
     }
+
+    static void RemoveIntegration(string root) { ShellEntries(root, false); }
+
+#if UNINSTALL
+    // The running remover can only be renamed on the same volume. Do not
+    // leave it in the installation if TEMP points inside it or to another disk.
+    static string ScratchDirectory(string root, string temp)
+    {
+        string directory = Path.GetFullPath(temp).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (String.Equals(Path.GetPathRoot(directory), Path.GetPathRoot(root), StringComparison.OrdinalIgnoreCase) &&
+            !directory.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+            Directory.Exists(directory))
+            return directory;
+        return Path.GetDirectoryName(root);
+    }
+#endif
 
     static void Uninstall(string root, bool test)
     {
@@ -113,6 +148,17 @@ internal static class Setup
             foreach (var item in new[]{Office.Launcher, "package.json"})
                 if (Office.HashFile(Target(root, item)) != Files[item]) throw new IOException("Unrecognized test installation.");
         }
+#if UNINSTALL
+        string current = Application.ExecutablePath;
+        if (!current.Equals(Path.Combine(root, RemoveExe), StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Run the installed uninstaller from its original folder.");
+        // Explorer can start the remover inside this installation. Release the
+        // working-directory handle before deleting any package directories.
+        Directory.SetCurrentDirectory(Path.GetDirectoryName(root));
+        string scratch = Path.Combine(ScratchDirectory(root, Path.GetTempPath()),
+            "AgentOffice-" + Guid.NewGuid().ToString("N") + ".tmp");
+        Office.CheckPath(scratch);
+#endif
         // Check all paths before changing anything. Never follow a junction.
         foreach (var item in Files.Keys) Target(root, item);
         foreach (string name in new[]{Office.Launcher, "runtime/node.exe"}) {
@@ -121,45 +167,80 @@ internal static class Setup
             try { using (File.Open(binary, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { } }
             catch (IOException) { throw new IOException("Stop the local server in Agent Office and close the launcher before uninstalling."); }
         }
+        if (!test) ShellEntries(root, true);
         Clean(root, Files.Keys, true);
-        if (!test) RemoveIntegration(root);
 #if UNINSTALL
-        // Windows cannot delete the currently running executable. Move only
-        // this uninstaller to user temporary storage, never an application folder.
-        string current = Application.ExecutablePath;
-        if (!current.Equals(Path.Combine(root, RemoveExe), StringComparison.OrdinalIgnoreCase))
-            throw new IOException("Run the installed uninstaller from its original folder.");
-        string scratch = Path.Combine(Path.GetTempPath(), "AgentOffice-" + Guid.NewGuid().ToString("N") + ".tmp");
-        if (String.Equals(Path.GetPathRoot(scratch), Path.GetPathRoot(root), StringComparison.OrdinalIgnoreCase)) {
-            Office.CheckPath(scratch);
-            File.Move(current, scratch);
-            if (!Directory.EnumerateFileSystemEntries(root).Any()) Directory.Delete(root, false);
+        // Leave the registered command available for retry if the move fails.
+        File.Move(current, scratch);
+        try {
+            if (!test) RemoveIntegration(root);
         }
+        catch {
+            // A second process could lock a link after preflight, or Windows
+            // could deny registry cleanup. Keep the registered command usable.
+            Office.CheckPath(current);
+            File.Move(scratch, current);
+            throw;
+        }
+        if (!Directory.EnumerateFileSystemEntries(root).Any()) Directory.Delete(root, false);
+#else
+        if (!test) RemoveIntegration(root);
 #endif
     }
 
 #if INSTALL
-    static void Integrate(string root, bool desktop)
+    static string CreateShortcut(string root, Environment.SpecialFolder folder)
     {
-        using (var key = Registry.CurrentUser.CreateSubKey(Key)) {
-            key.SetValue("UninstallString", UninstallCommand(root));
-            key.SetValue("DisplayName", Office.Name);
-            key.SetValue("DisplayVersion", Office.Version);
-            key.SetValue("DisplayIcon", Path.Combine(root, Office.Launcher));
-            key.SetValue("InstallLocation", root);
-            key.SetValue("NoModify", 1);
-            key.SetValue("NoRepair", 1);
-        }
-        var shell = Shell();
-        foreach (var folder in new[]{Environment.SpecialFolder.Programs, Environment.SpecialFolder.DesktopDirectory}) {
-            if (!desktop && folder == Environment.SpecialFolder.DesktopDirectory) continue;
-            string path = Shortcut(folder);
-            if (File.Exists(path)) throw new IOException("A shortcut already exists at " + path);
-            var link = shell.CreateShortcut(path);
+        string path = Shortcut(folder);
+        string dir = Path.GetDirectoryName(path);
+        Directory.CreateDirectory(dir);
+        Office.CheckPath(dir);
+        // WScript saves over existing links. Publish the new link atomically
+        // so another file appearing after the preflight check wins the race.
+        string temporary = Path.Combine(dir, "Office-" + Guid.NewGuid().ToString("N") + ".lnk");
+        try {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
+            var link = shell.CreateShortcut(temporary);
             link.TargetPath = Path.Combine(root, Office.Launcher);
             link.WorkingDirectory = root;
             link.Description = "Choose desktop or browser for Agent Office";
             link.Save();
+            string digest = Office.HashFile(temporary);
+            File.Move(temporary, path);
+            return digest;
+        }
+        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
+    static void Integrate(string root, bool desktop)
+    {
+        // Keep rollback independent of the registry. A failed write can leave
+        // the registration incomplete, including the first ownership value.
+        var created = new Dictionary<Environment.SpecialFolder,string>();
+        bool registered = false;
+        try {
+            foreach (var folder in new[]{Environment.SpecialFolder.Programs, Environment.SpecialFolder.DesktopDirectory}) {
+                if (!desktop && folder == Environment.SpecialFolder.DesktopDirectory) continue;
+                created.Add(folder, CreateShortcut(root, folder));
+            }
+            using (var existing = Registry.CurrentUser.OpenSubKey(Key))
+                if (existing != null) throw new IOException("Agent Office is already registered.");
+            using (var key = Registry.CurrentUser.CreateSubKey(Key)) {
+                registered = true;
+                key.SetValue("UninstallString", UninstallCommand(root));
+                key.SetValue("DisplayName", Office.Name);
+                key.SetValue("DisplayVersion", Office.Version);
+                key.SetValue("DisplayIcon", Path.Combine(root, Office.Launcher));
+                key.SetValue("InstallLocation", root);
+                key.SetValue("NoModify", 1);
+                key.SetValue("NoRepair", 1);
+                foreach (var link in created) key.SetValue("ShortcutHash" + link.Key, link.Value);
+            }
+        }
+        catch {
+            try { if (registered) Registry.CurrentUser.DeleteSubKey(Key, false); }
+            finally { foreach (var link in created) RemoveShortcut(link.Key, link.Value); }
+            throw;
         }
     }
 
@@ -200,6 +281,24 @@ internal static class Setup
         }
     }
 
+    // Windows can briefly lock a just-extracted directory. Do not retry an
+    // occupied destination or move any content over another installation.
+    static void PublishFolder(string stage, string root)
+    {
+        for (int retry = 0; ; retry++) {
+            Office.CheckPath(stage);
+            Office.CheckPath(root);
+            try { Directory.Move(stage, root); return; }
+            catch (Exception ex) {
+                int error = ex.HResult & 0xffff;
+                if (retry >= 5 || !(ex is UnauthorizedAccessException || ex is IOException) ||
+                    (error != 5 && error != 32 && error != 33) ||
+                    !Directory.Exists(stage) || Directory.Exists(root) || File.Exists(root)) throw;
+                System.Threading.Thread.Sleep(40 << retry);
+            }
+        }
+    }
+
     static void Install(string root, bool test, bool desktop)
     {
         if (File.Exists(root) || Directory.Exists(root))
@@ -207,13 +306,17 @@ internal static class Setup
         if (!test) {
             using (var key = Registry.CurrentUser.OpenSubKey(Key))
                 if (key != null) throw new IOException("Please uninstall the existing Agent Office installation first.");
-            if (File.Exists(Shortcut(Environment.SpecialFolder.Programs)) ||
-                (desktop && File.Exists(Shortcut(Environment.SpecialFolder.DesktopDirectory))))
-                throw new IOException("An Agent Office shortcut already exists. Rename or move it before installing.");
+            foreach (var folder in new[]{Environment.SpecialFolder.Programs, Environment.SpecialFolder.DesktopDirectory}) {
+                if (!desktop && folder == Environment.SpecialFolder.DesktopDirectory) continue;
+                string path = Shortcut(folder);
+                if (File.Exists(path) || Directory.Exists(path))
+                    throw new IOException("An Agent Office shortcut location is occupied. Rename or move that item before installing.");
+            }
         }
         string stage = Path.Combine(Path.GetDirectoryName(root), "Office-" + Guid.NewGuid().ToString("N"));
         Office.CheckPath(stage);
         var created = new List<string>();
+        string removerDigest = null;
         Directory.CreateDirectory(stage);
         try {
             Unpack(stage, created);
@@ -221,17 +324,20 @@ internal static class Setup
                 using (var input = Resource("remover"))
                 using (var output = new FileStream(Target(stage, RemoveExe), FileMode.CreateNew, FileAccess.Write)) {
                     created.Add(RemoveExe);
+                    removerDigest = Office.Digest(input);
+                    input.Position = 0;
                     input.CopyTo(output);
                 }
             }
-            Directory.Move(stage, root);
+            PublishFolder(stage, root);
         }
         catch { Clean(stage, created, false); throw; }
         if (!test) {
             try { Integrate(root, desktop); }
             catch {
-                RemoveIntegration(root);
-                Clean(root, created, false);
+                // The directory is public by this point. Only undo files
+                // still matching the package, including the embedded remover.
+                Clean(root, created, true, removerDigest);
                 throw;
             }
         }
@@ -322,7 +428,9 @@ internal static class Setup
             if (MessageBox.Show("Remove Agent Office and its shortcuts? Settings, reports and personal files stay on this computer.",
                 "Uninstall Agent Office", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 2;
             Uninstall(root, false);
-            MessageBox.Show("Agent Office has been removed. Settings and reports have been kept.", Office.Name);
+            MessageBox.Show(Directory.Exists(root)
+                ? "Agent Office was removed. Modified or personal files remain in the installation folder. Keep them safe before reinstalling."
+                : "Agent Office has been removed. Settings and reports have been kept.", Office.Name);
             return 0;
 #else
             return Prompt(root);

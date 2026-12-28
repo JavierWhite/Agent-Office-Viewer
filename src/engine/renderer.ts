@@ -255,6 +255,8 @@ export function render(
 ) {
   const p = painter(ctx)
   ctx.drawImage(bg, 0, 0)
+  ctx.save()
+  ctx.translate(-building.left, 0)
   motion(p, building, time)
   basementMotion(p, floorTop(building.basement), time, view.services)
   const nearby = actors.filter(a => view.matches.has(a.seat.agent.id) || view.selected === a.seat.agent.id)
@@ -292,7 +294,7 @@ export function render(
       p.stamp(x - 9, y + 22, ['yyyyy', '.yyy.', '..y..'], { y: '#ffdb48' })
     } else if (!view.matches.has(agent.id)) {
       ctx.globalAlpha = 0.77
-      ctx.drawImage(bg, x - 35, y, 70, 72, x - 35, y, 70, 72)
+      ctx.drawImage(bg, x - 35 - building.left, y, 70, 72, x - 35, y, 70, 72)
       ctx.globalAlpha = 1
     }
   }
@@ -305,4 +307,5 @@ export function render(
     standing(p, actor, time, view.selected === id, nod(actor))
     ctx.globalAlpha = 1
   }
+  ctx.restore()
 }

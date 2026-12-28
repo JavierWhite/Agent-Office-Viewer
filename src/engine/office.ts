@@ -4,7 +4,7 @@ import { command, games, robotics, labMotion } from './labs.ts'
 import type { Daylight } from './daylight.ts'
 import type { Department } from '../types/agent.ts'
 import { cafe, executive } from './suite.ts'
-import { type Building, LEFT, RIGHT, TOP, LIFT, ROOM, FLOOR, seatX, floorTop } from './layout.ts'
+import { type Building, floorColumns, LEFT, RIGHT, TOP, LIFT, ROOM, FLOOR, seatX, floorTop } from './layout.ts'
 import { randomSequence, width, type Paint } from './pixels.ts'
 import { outdoors, spark, skyMotion } from './outdoors.ts'
 import { drawBasement } from './serverRoom.ts'
@@ -226,7 +226,7 @@ function lift(p: Paint, level: number) {
 
 export function backdrop(p: Paint, building: Building, light: Daylight) {
   const dark = light.night
-  outdoors(p, building.height, light)
+  outdoors(p, building.height, light, building.left, building.width)
   const { ctx } = p
   function at(x: number, y: number, fn: () => void) {
     ctx.save()
@@ -239,16 +239,16 @@ export function backdrop(p: Paint, building: Building, light: Daylight) {
   at(LEFT, TOP, () => room(p, 'Break Room', dark))
   at(RIGHT, TOP, () => room(p, 'CEO / Orchestrator', dark))
   for (const { team, x, y, offset } of building.rooms)
-    at(x, y, () => room(p, team, dark, roomTheme({team,offset}), x === RIGHT))
-  if (building.rooms.length % 2) at(RIGHT, floorTop(levels - 1), () => room(p, 'Break Room', dark))
+    at(x, y, () => room(p, team, dark, roomTheme({team,offset}), x >= RIGHT))
+  if (!building.rooms.some(r => r.floor === levels - 1 && r.x === RIGHT)) at(RIGHT, floorTop(levels - 1), () => room(p, 'Break Room', dark))
   at(0, floorTop(levels), () => drawBasement(p, dark))
   // Project light across the exposed floor strip in the cached background.
   const { dx, dy, strength } = light.sun
   if (!strength) return
   const tint = '#ffda86' + Math.round(strength * 76).toString(16).padStart(2, '0')
   for (let i = 0; i < levels; i++) {
-    for (const wing of [LEFT, RIGHT]) {
-      const opening = glazing(building, i, wing === LEFT)
+    for (const wing of floorColumns(building, i)) {
+      const opening = glazing(building, i, wing <= LEFT, wing)
       if (!opening) continue
       for (let row = 0; row < 14; row++) {
         const depth = 2.62 + row * 0.159
@@ -301,7 +301,7 @@ export function desk(p: Paint, x: number, y: number, i: number, team: Department
 }
 
 export function motion(p: Paint, building: Building, time: number) {
-  skyMotion(p, time)
+  skyMotion(p, time, building.left, building.width)
   const { rect: r } = p
   for (const room of building.rooms) {
     const { x, y, team } = room

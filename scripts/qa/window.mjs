@@ -1,11 +1,18 @@
 // No browser extension or external automation package. CDP and both local
 // app modes run only against a fresh synthetic profile in the QA workspace.
 import assert from 'node:assert/strict'
+import { Buffer } from 'node:buffer'
 import { spawn } from 'node:child_process'
+import console from 'node:console'
 import { once } from 'node:events'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import process from 'node:process'
+import { clearTimeout, setTimeout } from 'node:timers'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { URL } from 'node:url'
+
+const { AbortSignal, fetch, WebSocket } = globalThis
 
 async function until(check, message) {
   const end = Date.now() + 20000
@@ -92,10 +99,10 @@ export async function testBrowser(edge, origin, mode, label, windows = {}) {
       'Missing ' + selector)
     async function click(selector) {
       await present(selector)
-      const point = await read('(() => {const el=document.querySelector(' + JSON.stringify(selector) + ');' +
+      const point = await until(() => read('(() => {const el=document.querySelector(' + JSON.stringify(selector) + ');if(!el)return null;' +
         'el.scrollIntoView({block:"center"});const b=el.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;' +
-        'return el.contains(document.elementFromPoint(x,y)) ? {x,y} : null})()')
-      assert(point, 'Unreachable ' + selector)
+        'return !el.disabled && b.width && b.height && el.contains(document.elementFromPoint(x,y)) ? {x,y} : null})()'),
+      'Unreachable ' + selector)
       for (const type of ['mousePressed', 'mouseReleased']) {
         await call('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 })
       }
@@ -108,6 +115,15 @@ export async function testBrowser(edge, origin, mode, label, windows = {}) {
       assert(await read('document.documentElement.scrollWidth<=document.documentElement.clientWidth && ' +
         '[...document.querySelectorAll(".office-rail,.setup-screen")].every(el=>el.scrollWidth<=el.clientWidth)'),
       stage + ' overflow at ' + width)
+      if (stage === 'wide') {
+        assert(await read(`(() => {
+          const view = document.querySelector('.viewport')
+          const panel = view.parentElement.getBoundingClientRect()
+          const canvas = view.querySelector('canvas').getBoundingClientRect()
+          return canvas.left >= panel.left - 1 && canvas.right <= panel.right + 1 &&
+            canvas.width > 0 && canvas.height > 0
+        })()`), 'Clipped wing at ' + width)
+      }
       const shot = await call('Page.captureScreenshot', { format: 'png' })
       writeFileSync(label + '-' + stage + '-' + width + '.png', Buffer.from(shot.data, 'base64'))
     }
@@ -145,6 +161,36 @@ export async function testBrowser(edge, origin, mode, label, windows = {}) {
     await click('nav a[href="/settings"]')
     await present('#setup-check')
     await layout('settings', 1366)
+    await click('a[href="/settings#building"]')
+    const capacity = () => read('document.querySelector(".capacity-counts")?.textContent ?? ""')
+    const initial = await until(capacity, 'Missing original capacity')
+    for (const [side, count] of [['left', 3], ['right', 4], ['left', 5]]) {
+      await click('[aria-label="Add ' + side + ' column"]')
+      await until(async () => (await capacity()).includes(count + ' rooms across'), 'Width did not reach ' + count)
+    }
+    const beforeReservation = await capacity()
+    await click('[aria-label="Add a room for Dev"]')
+    const reserved = await until(async () => {
+      const text = await capacity()
+      return text !== beforeReservation && text
+    }, 'Dev reservation did not add capacity')
+    for (const width of [390,820,1366]) await layout('building', width)
+    await click('nav a[href="/"]')
+    await present('.viewport canvas')
+    await until(async () => await read('document.querySelector(".viewport canvas")?.width') === 720 + 3 * 312,
+      'Office did not adopt the requested width')
+    for (const width of [390,820,1366]) await layout('wide', width)
+    await click('button[aria-label="Zoom in"]')
+    await click('button[aria-label="Reset zoom"]')
+    await click('nav a[href="/settings"]')
+    await click('a[href="/settings#building"]')
+    await until(async () => (await capacity()) === reserved, 'Dev reservation lost after navigating')
+    await click('.wing-title button')
+    await until(async () => (await capacity()).includes('2 rooms across'), 'Width did not reset')
+    assert.notEqual(await capacity(), initial, 'Width reset also erased the team reservation')
+    await click('.capacity-summary:last-child button')
+    await until(async () => (await capacity()) === initial, 'Full reset did not restore original capacity')
+    await click('a[href="/settings#session"]')
     await click('#setup-open')
     await present('.setup-screen')
     assert(setups > 0, 'Missing version request')

@@ -1,5 +1,5 @@
 import { tint, type Daylight } from './daylight.ts'
-import { W } from './layout.ts'
+import { ROOM, W } from './layout.ts'
 import { randomSequence, type Paint } from './pixels.ts'
 
 const midnight = '#131329'
@@ -15,15 +15,17 @@ export function spark(p: Paint, x: number, y: number, color: string) {
   p.rect(x, y - 2, 1, 5, color)
 }
 
-function skyline(p: Paint, dark: boolean, street: number) {
+function skyline(p: Paint, dark: boolean, street: number, start: number, end: number) {
   const r = p.rect
   const rnd = randomSequence(78)
   for (let layer = 0; layer < 3; layer++) {
     const shade = dark ? ['#464682', '#303069', '#232345'][layer] : ['#c786a9', '#976694', '#604c82'][layer]
     const edge = dark ? ['#7158a4', '#56518d', '#484577'][layer] : ['#ffb18e', '#e58999', '#b6759f'][layer]
-    for (let x = -5; x < W; ) {
+    for (let x = start - 5; x < end; ) {
       const w = 9 + rnd(18)
-      const y = 11 + rnd(17) + layer * 10 + (Math.abs(x - 482) < 31 ? 21 : x > 115 && x < 330 ? 9 : 0)
+      const wing = x < 0 || x >= W
+      const y = 11 + rnd(17) + layer * 10 + (wing ? rnd(52) + layer * 25 :
+        Math.abs(x - 482) < 31 ? 21 : x > 115 && x < 330 ? 9 : 0)
       r(x, y, w, street - y, shade)
       r(x, y, 3, street - y, edge)
       if (rnd(3)) {
@@ -40,17 +42,27 @@ function skyline(p: Paint, dark: boolean, street: number) {
     }
   }
 }
-export function outdoors(p: Paint, height: number, light: Daylight) {
+export function outdoors(p: Paint, height: number, light: Daylight, start = 0, width = W) {
   const dark = light.night
   const { rect: r, box: b } = p
   const rnd = randomSequence(289)
   const bands = Array.from({ length: 6 }, (_, i) => tint(light.zenith, light.horizon, i / 5))
-  r(0, 0, W, height, bands[5])
-  bands.forEach((c, i) => r(0, i * 7, W, 7, c))
+  // Seed each extension by its world position so adding a room on one side
+  // leaves the sky over all existing rooms unchanged.
+  const wings: number[] = []
+  for (let x = start; x < 0; x += ROOM) wings.push(x)
+  for (let x = W; x < start + width; x += ROOM) wings.push(x)
+  r(start, 0, width, height, bands[5])
+  bands.forEach((c, i) => r(start, i * 7, width, 7, c))
   p.ctx.save()
   p.ctx.globalAlpha = 1 - light.brightness
   for (let i = 0; i < 60; i++) r(rnd(W), rnd(29), 1, 1, '#ffe8d6')
   for (let i = 0; i < 10; i++) spark(p, rnd(W), rnd(23) + 3, '#fff6be')
+  for (const x of wings) {
+    const pick = randomSequence(4096 + x)
+    for (let i = 0; i < 26; i++) r(x + pick(ROOM), pick(29), 1, 1, '#ffe8d6')
+    for (let i = 0; i < 4; i++) spark(p, x + 1 + pick(ROOM - 2), pick(23) + 3, '#fff6be')
+  }
   p.ctx.restore()
   const cx = 470 + Math.round(54 * light.arc)
   const cy = 22 - Math.round(7 * light.altitude)
@@ -64,25 +76,30 @@ export function outdoors(p: Paint, height: number, light: Daylight) {
     r(cx + 3, cy + 3, 4, 2, '#b8cafc')
   }
   p.ctx.restore()
-  for (const [x, y] of [
+  const clouds = [
     [2, 11],
     [108, 15],
     [266, 20],
     [399, 8],
     [339, 16],
-  ]) {
+  ]
+  for (const x of wings) {
+    const pick = randomSequence(7575 + x)
+    clouds.push([x + 12 + pick(72), 7 + pick(10)], [x + 168 + pick(84), 10 + pick(12)])
+  }
+  for (const [x, y] of clouds) {
     r(x, y, 44, 1, bands[4])
     r(x + 11, y - 2, 24, 2, bands[3])
     r(x + 14, y - 3, 8, 1, bands[3])
   }
   const street = height - 28
-  skyline(p, dark, street)
+  skyline(p, dark, street, start, start + width)
   // The street mirrors the lights of the skyline.
-  r(0, street, W, 28, dark ? '#15182f' : '#584264')
-  for (let i = 0; i < 160; i++) {
-    r(rnd(W), street + 1 + rnd(26), rnd(17) + 2, 1, ['#6460a6', '#9f6cb3', '#373568', '#505486'][rnd(4)])
+  r(start, street, width, 28, dark ? '#15182f' : '#584264')
+  for (let i = 0; i < 160 * width / W; i++) {
+    r(start + rnd(width), street + 1 + rnd(26), rnd(17) + 2, 1, ['#6460a6', '#9f6cb3', '#373568', '#505486'][rnd(4)])
   }
-  for (let i = 0; i < 18; i++) r(i * 43, street + 19, 26, 2, '#ffcf7c')
+  for (let i = Math.floor(start / 43); i * 43 < start + width; i++) r(i * 43, street + 19, 26, 2, '#ffcf7c')
   b(22, street, W - 44, 11, '#41446d', midnight)
   r(23, street + 2, W - 46, 2, '#6a648b')
   for (let i = 0; i < 29; i++) {
@@ -133,8 +150,8 @@ export function outdoors(p: Paint, height: number, light: Daylight) {
   }
 }
 
-export function skyMotion(p: Paint, time: number) {
-  const x = (Math.floor(time / 95) % (W + 60)) - 36
+export function skyMotion(p: Paint, time: number, start = 0, width = W) {
+  const x = start + (Math.floor(time / 95) % (width + 60)) - 36
   const y = 7 + Math.round(Math.sin(time / 780) * 2)
   p.stamp(
     x,
