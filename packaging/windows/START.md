@@ -15,8 +15,10 @@ Read the project permissions before approving a workflow or running commands.
 
 Finish or cancel active work before choosing Stop server. Stopping the server
 also ends local helpers it started, including coding tools and project tests.
-An interrupted task can leave temporary files. Closing a browser tab or
-the launcher leaves the server running. Reopen this copy to stop it later.
+An interrupted task can leave temporary files. You can also choose Close office
+in the app. When every Agent Office tab and window is closed, the server stops
+by itself after about 20 seconds. Active tasks finish first, and pending reviews
+keep it running. Closing only the launcher does not stop the server.
 An active server from another copy can occupy the same local port. Use the
 original launcher to stop it after work finishes. If you need both copies,
 start the second with a different AGENT_OFFICE_PORT in that session only.

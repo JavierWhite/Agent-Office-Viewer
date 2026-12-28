@@ -33,6 +33,7 @@ function send(targets: Iterable<Stop>, signal: 'SIGTERM' | 'SIGKILL') {
     try { stop(signal) } catch { /* Keep stopping the others. */ }
   }
 }
+export const helpersActive = () => helpers.size > 0
 async function released(limit: number) {
   for (const end = Date.now() + limit; helpers.size && Date.now() < end;) await wait(20)
 }
@@ -46,14 +47,16 @@ async function stopHelpers() {
   await released(500)
 }
 export function handleSignals(close: () => void) {
-  for (const [signal, code] of [['SIGHUP', 129], ['SIGINT', 130], ['SIGTERM', 143]] as const) {
-    process.on(signal, () => {
-      // A second request skips the grace period.
-      if (stopping) { send(helpers, 'SIGKILL'); return }
-      stopping = true
-      void stopHelpers().finally(() => {
-        try { close() } finally { process.exit(code) }
-      })
+  function shutdown(code: number) {
+    // A second request skips the grace period.
+    if (stopping) { send(helpers, 'SIGKILL'); return }
+    stopping = true
+    void stopHelpers().finally(() => {
+      try { close() } finally { process.exit(code) }
     })
   }
+  for (const [signal, code] of [['SIGHUP', 129], ['SIGINT', 130], ['SIGTERM', 143]] as const) {
+    process.on(signal, () => shutdown(code))
+  }
+  return shutdown
 }

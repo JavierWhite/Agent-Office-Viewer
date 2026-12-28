@@ -377,7 +377,7 @@ export function createApi(
   function scoped(req: IncomingMessage, res: ServerResponse, next: () => void) {
     return usageScope.run(sessions.scope, () => serve(req, res, next))
   }
-  return Object.assign(scoped, { start, close: () => {
+  return Object.assign(scoped, { start, busy: () => desk?.sessionLocked ?? false, close: () => {
     clearInterval(sweep)
     desk?.tools.close()
     sessions.system.setActive(false)

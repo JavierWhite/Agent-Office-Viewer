@@ -24,7 +24,7 @@ function include(name) {
 
 const server = [
   'agentTools', 'allocation', 'api', 'branchGraph', 'briefRepair', 'characters', 'checklistEvidence',
-  'credits', 'dialogue', 'dispatch', 'feed', 'idleCleanup', 'officeMcp', 'officeSession', 'opencode',
+  'credits', 'dialogue', 'dispatch', 'feed', 'idleCleanup', 'officeMcp', 'officeSession', 'officeWindows', 'opencode',
   'paths', 'production', 'projectEdits', 'projectFiles', 'projectTests', 'projectWorkflow', 'publicText',
   'review', 'reviewFiles', 'reviewGit', 'roster', 'runner', 'services', 'session', 'setup', 'shutdown', 'snapshots',
   'staffingVote', 'start', 'swarmFormat', 'swarmHandoff', 'systemReport', 'usage', 'usageEvents', 'usageLogs', 'webModel',

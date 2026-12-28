@@ -3,10 +3,16 @@ import { readFile } from 'node:fs/promises'
 import { join, extname } from 'node:path'
 import { readWebModel } from './webModel.ts'
 import { createSetup } from './setup.ts'
-import { handleSignals } from './shutdown.ts'
+import { createOfficeWindows } from './officeWindows.ts'
+import { handleSignals, helpersActive } from './shutdown.ts'
 
 const dist = join(import.meta.dirname, '..', 'dist')
 const api = createSetup()
+const shutdown = handleSignals(api.close)
+const windows = createOfficeWindows({
+  busy: () => api.busy() || helpersActive(),
+  stop: () => shutdown(0),
+})
 const types: Record<string, string> = {
   '.mp3': 'audio/mpeg',
   '.png': 'image/png',
@@ -23,7 +29,7 @@ const server = createServer((req, res) => {
     'Content-Security-Policy',
     "default-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
   )
-  void api(req, res, async () => {
+  void windows.handle(req, res, () => void api(req, res, async () => {
     const route = req.url?.split('?')[0] ?? '/'
     const file = /^\/assets\/[\w.-]+\.(js|css|woff2|mp3|glb|png)$/.test(route) ? route : '/index.html'
     try {
@@ -40,10 +46,9 @@ const server = createServer((req, res) => {
     } catch {
       res.writeHead(404).end()
     }
-  })
+  }))
 })
 server.once('close', api.close)
-handleSignals(api.close)
 server.on('error', (err: NodeJS.ErrnoException) => {
   if (err.code === 'EADDRINUSE') {
     console.error('Port ' + port + ' is busy. Close the other instance or choose a different AGENT_OFFICE_PORT.')

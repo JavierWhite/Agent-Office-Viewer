@@ -96,5 +96,5 @@ export function createSetup(factory = createApi, detect = detectTools, updates =
       return send(503, { error: 'Could not complete setup. Try again or choose Demo.' })
     }
   }
-  return Object.assign(serve, { close: () => live?.close() })
+  return Object.assign(serve, { busy: () => live?.busy() ?? false, close: () => live?.close() })
 }

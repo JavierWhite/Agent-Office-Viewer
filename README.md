@@ -32,7 +32,7 @@ On Windows, **Desktop** opens a dedicated Edge or Chrome app window. **Web** use
 
 ![Settings showing Session and privacy, launch preferences and optional update checks](docs/screenshots/settings.png)
 
-When finished, stop the server from its Windows launcher or press Ctrl+C on Ubuntu. Closing a browser tab alone leaves the backend running. For Ubuntu under WSL2 the server sees Linux sessions. Enter a Linux project path manually. If Windows localhost forwarding is unavailable, open the address from Ubuntu. Never expose the server on your network.
+When finished, choose **Close office** in the header, or close every Agent Office tab and window. The browser asks before a tab closes. About 20 seconds after the last one closes, the server stops by itself. Active tasks finish first, and pending reviews keep it running. You can also stop it from the Windows launcher or press Ctrl+C on Ubuntu. For Ubuntu under WSL2 the server sees Linux sessions. Enter a Linux project path manually. If Windows localhost forwarding is unavailable, open the address from Ubuntu. Never expose the server on your network.
 
 ## Run from source
 
@@ -52,7 +52,7 @@ Open [Agent Office](http://127.0.0.1:5180/) on the same machine. Stop the server
     pwsh -NoProfile -File ./server/desktop.ps1
     pwsh -NoProfile -File ./server/desktop.ps1 -Portrait nova -Outfit team
 
-Closing an app window leaves the server running. After finishing active work, use `pwsh -File ./server/office.ps1 -Stop` to stop a background server started from this checkout.
+The server stops about 20 seconds after its last window closes, once active work is done. If a browser crash leaves it running, use `pwsh -File ./server/office.ps1 -Stop` to stop a background server started from this checkout.
 
 ## Choose your data
 
