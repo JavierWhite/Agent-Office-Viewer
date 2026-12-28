@@ -77,8 +77,9 @@ export async function testBrowser(edge, origin, mode, label, windows = {}) {
         const { requestId, request } = message.params
         const target = new URL(request.url)
         const setup = target.pathname === '/api/setup'
-        const allow = target.origin === origin && request.method === 'GET' &&
-          (!target.pathname.startsWith('/api/') || setup)
+        const presence = target.pathname === '/api/window' && request.method === 'POST'
+        const allow = target.origin === origin && (presence || (request.method === 'GET' &&
+          (!target.pathname.startsWith('/api/') || setup)))
         if (!allow) blocked++
         else if (setup) setups++
         call(allow ? 'Fetch.continueRequest' : 'Fetch.failRequest',

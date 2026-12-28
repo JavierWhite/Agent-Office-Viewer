@@ -113,15 +113,16 @@ function mp3(bytes, flags) {
   // Also check long embedded strings outside the conventional ID3 tags.
   textChecks((bytes.toString('latin1').match(/[\x20-\x7e]{20,}/g) ?? []).join('\n'), flags)
 }
-// Owner-reviewed public baseline, before this application was added.
-// Only the exact public MIT notice (Git bytes or Windows checkout) and
-// the founding commit can match. No general author, email or path exemption.
+// Owner-reviewed, byte-exact public objects only. No author or domain exemption.
 const fingerprint = bytes => createHash('sha256').update(bytes).digest('hex')
 const publicLicense = new Set([
   'f1d37a3c060357c563ec53599b0a709f3fa5157f53bce96413fe70a46f2a593a',
   'a8fdbe78b0366ee15db2b0e108870648c33cfcd3f3e81b996d6409771ec21b6b',
 ])
-const foundingCommit = '3a17e67e36d36eca22a106f63c6751657d8f414b8a218a14ed73837426eeb232'
+const reviewedCommits = new Map([
+  ['3a17e67e36d36eca22a106f63c6751657d8f414b8a218a14ed73837426eeb232', 'founding commit'],
+  ['22a7419b9adf56f46c2fe7925b0af313c335140eb0460f051d3c7ab266873776', 'PR #1 merge (3376677)'],
+])
 
 export function inspectBytes(path, bytes) {
   const flags = new Set()
@@ -266,9 +267,10 @@ async function main() {
       if ((type === 'commit' || type === 'tag') &&
         /^(?:author|committer|tagger) .*<[^>\n]+@(?!(?:users\.)?noreply\.github\.com>)/m.test(data.toString('utf8')))
         flags.push('commit or tag email')
-      if (type === 'commit' && fingerprint(data) === foundingCommit) {
+      const baseline = type === 'commit' && reviewedCommits.get(fingerprint(data))
+      if (baseline) {
         const reviewed = new Set(['local account identifier', 'possible email', 'commit or tag email'])
-        console.log('Verified unchanged public founding commit.')
+        console.log('Verified unchanged public ' + baseline + '.')
         record('metadata', path, flags.filter(flag => !reviewed.has(flag)))
       } else record(type === 'blob' ? scope : 'metadata',path,flags)
     }

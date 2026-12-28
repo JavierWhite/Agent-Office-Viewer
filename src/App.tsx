@@ -29,6 +29,9 @@ import { OfficeClock, savedZone } from './components/OfficeClock'
 import { Settings } from './components/Settings'
 import { Setup } from './components/Setup'
 import { useSetup, type SetupState } from './hooks/useSetup'
+import { useOfficeWindow, type OfficeWindow } from './hooks/useOfficeWindow'
+import { CloseOffice } from './components/CloseOffice'
+import { OfficeClosed } from './components/OfficeClosed'
 import { SessionChoices } from './components/SessionChoices'
 import type { OfficeSession } from './types/sessionOptions'
 import { useDashboardTabs } from './hooks/useDashboardTabs'
@@ -36,17 +39,22 @@ import './settings.css'
 
 export function App() {
   const setup = useSetup()
+  const tab = useOfficeWindow()
+  if (tab.closed) return <OfficeClosed />
   if (setup.session === undefined) return <Setup setup={setup} />
-  return <Office key={setup.session ? 'live' : 'demo'} initial={setup.session} setup={setup} />
+  return <Office key={setup.session ? 'live' : 'demo'} initial={setup.session} setup={setup} stop={tab.stop} />
 }
 
-function Office({ initial, setup }: { initial: OfficeSession | null; setup: SetupState }) {
+function Office({ initial, setup, stop }: {
+  initial: OfficeSession | null; setup: SetupState; stop: OfficeWindow['stop']
+}) {
   const { agents, visible, filters, changeFilters, connection, labels, office, workflow, sessions, rename, setGender, dress } =
     useAgents(!initial)
   const { live, loading, error, sources, range } = connection
   const [localSession, setSession] = useState(initial)
   const navigation = useDashboardTabs()
   const [settings, setSettings] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const [seen, setSeen] = useState<number>()
   const shared = live && office.connected ? office.session : undefined
   const session = shared && (!localSession || shared.started !== localSession.started ||
@@ -206,6 +214,10 @@ function Office({ initial, setup }: { initial: OfficeSession | null; setup: Setu
               /> : <button className="mode control" onClick={setup.open} title="Open setup to connect live">
                 <Icon name="demo" size={20} /> Demo mode <Icon name="down" size={15} />
               </button>}
+              <button className="control theme-toggle" type="button" aria-label="Close office"
+                title="Stop the local server and close Agent Office" onClick={() => setLeaving(true)}>
+                <Icon name="power" size={20} />
+              </button>
               </div>
           </div>
         </div>
@@ -325,6 +337,7 @@ function Office({ initial, setup }: { initial: OfficeSession | null; setup: Setu
         </Routes>
       </main>
       {live && <AgentChat key={session?.started} office={office} />}
+      {leaving && <CloseOffice stop={stop} close={() => setLeaving(false)} />}
       {(settings || launch) && session && <SessionChoices key={session.started + '-' + session.revision}
         current={session} initial={!!launch} close={(saved, project) => {
           if (saved) setSession(saved)

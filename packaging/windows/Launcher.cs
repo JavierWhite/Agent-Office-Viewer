@@ -230,7 +230,7 @@ internal sealed class Launcher
             var web = Office.Action(form, "Open in browser", 253, 132, 217, false);
             var stop = Office.Action(form, "Stop server", 26, 242, 150, false);
             var status = new Label { ForeColor = Office.Dim, AutoSize = false, Text = url +
-                "\nClosing a window leaves the local server running.", Location = new Point(26, 188), Size = new Size(444, 49) };
+                "\nThe server stops after its last window closes and work ends.", Location = new Point(26, 188), Size = new Size(444, 49) };
             form.Controls.Add(status);
             form.Controls.Add(new Label { ForeColor = Office.Dim, Text = "v" + Office.Version, TextAlign = ContentAlignment.MiddleRight,
                 Location = new Point(336, 244), Size = new Size(134, 35) });
