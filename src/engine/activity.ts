@@ -1,5 +1,5 @@
 import type { Agent, AgentStatus } from '../types/agent.ts'
-import { aisle, deskAt, LEFT, RIGHT, ROOM, LIFT, type Building, type Point, type Seat } from './layout.ts'
+import { aisle, deskAt, seatX, LEFT, RIGHT, ROOM, LIFT, type Building, type Point, type Seat } from './layout.ts'
 
 export type Action = 'resting' | 'typing' | 'walking' | 'riding' | 'coffee' | 'talking' | 'waiting'
 export interface Actor extends Point {
@@ -116,7 +116,7 @@ function roam(s: Seat, trip: number, building: Building): Point {
   const seed = s.agent.id.split('').reduce((n, c) => n + c.charCodeAt(0), 0)
   const room = building.rooms[(seed + trip * 5) % building.rooms.length]
   const floor = trip % 3 === 0 ? s.floor : room.floor
-  const origin = trip % 3 === 0 ? (s.x < LIFT ? LEFT : RIGHT) : room.x
+  const origin = trip % 3 === 0 ? (s.index < 0 ? RIGHT : s.x - seatX(s.index)) : room.x
   return { x: origin + 25 + ((seed * 17 + trip * 67) % (ROOM - 52)), y: aisle(floor) }
 }
 function approach(n: number, target: number, step: number) {
@@ -173,8 +173,9 @@ export class Activity {
           const side = manager.index === 3 || (cafe && meeting.x > LEFT + 200) ? -1 : 1
           const offset = cafe ? 22 : 43
           const x = meeting.x + (offset + Math.floor(slot / 2) * 22) * side * (slot % 2 ? -1 : 1)
+          const origin = cafe ? LEFT : manager.index < 0 ? RIGHT : manager.x - seatX(manager.index)
           target = {
-            x: Math.min(RIGHT + ROOM - 16, Math.max(LEFT + 16, x)),
+            x: Math.min(origin + ROOM - 16, Math.max(origin + 16, x)),
             y: aisle(cafe ? 0 : manager.floor) - 2,
           }
         } else target = { x: RIGHT + 35 + (slot % 6) * 26, y: aisle(0) }
@@ -190,7 +191,8 @@ export class Activity {
         trip,
         rest: 0,
       }
-      if (actor.y > aisle(building.basement - 1)) Object.assign(actor, start)
+      if (actor.y > aisle(building.basement - 1) || actor.x < building.left ||
+          actor.x > building.left + building.width) Object.assign(actor, start)
       if (actor.status !== status) actor.rest = 0
       Object.assign(actor, { seat, status, destination: target, manager: boss })
       next.set(id, actor)

@@ -61,7 +61,7 @@ function PixelOffice({ light, capacity, agents, visible, selected, screen, inspe
   const canvas = useRef<HTMLCanvasElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const building = useMemo(() => layout(agents, capacity), [agents, capacity])
-  const height = building.height
+  const { height, width, left } = building
   const [expanded, expand] = useState(false)
   const [zoom, setZoom] = useState(1)
   const camera = useRef(home)
@@ -75,13 +75,14 @@ function PixelOffice({ light, capacity, agents, visible, selected, screen, inspe
   const plan = JSON.stringify({ rooms: building.rooms, basement: building.basement })
   const scene = useMemo(() => {
     const bg = document.createElement('canvas')
-    bg.width = W
+    bg.width = width
     bg.height = height
     const ctx = bg.getContext('2d')!
     const fixed: Pick<typeof building, 'rooms' | 'basement'> = JSON.parse(plan)
-    backdrop(painter(ctx), { ...fixed, height, seats: [], links: [] }, light)
+    ctx.translate(-left, 0)
+    backdrop(painter(ctx), { ...fixed, height, width, left, seats: [], links: [] }, light)
     return bg
-  }, [plan, height, light])
+  }, [plan, height, width, left, light])
 
   useLayoutEffect(() => {
     officeFrames.begin('Pixel', performance.now())
@@ -125,19 +126,19 @@ function PixelOffice({ light, capacity, agents, visible, selected, screen, inspe
   function apply(c: Camera) {
     const el = viewport.current!,
       target = canvas.current!
-    const size = fit(el.getBoundingClientRect(), height)
-    const width = size.width * c.zoom,
+    const size = fit(el.getBoundingClientRect(), height, width)
+    const w = size.width * c.zoom,
       h = size.height * c.zoom
-    target.style.width = width + 'px'
+    target.style.width = w + 'px'
     target.style.height = h + 'px'
-    target.style.left = (el.clientWidth - width) / 2 + c.x * size.width + 'px'
+    target.style.left = (el.clientWidth - w) / 2 + c.x * size.width + 'px'
     target.style.top = (el.clientHeight - h) / 2 + c.y * size.height + 'px'
     if (camera.current.zoom !== c.zoom) setZoom(c.zoom)
     camera.current = c
   }
   function local(point: Point) {
     const el = viewport.current!.getBoundingClientRect()
-    const size = fit(el, height)
+    const size = fit(el, height, width)
     return {
       x: (point.x - el.left - el.width / 2) / size.width,
       y: (point.y - el.top - el.height / 2) / size.height,
@@ -156,7 +157,7 @@ function PixelOffice({ light, capacity, agents, visible, selected, screen, inspe
         move(
           c,
           c.zoom * Math.exp(-Math.max(-250, Math.min(delta, 250)) * 0.002),
-          local({ x: e.clientX, y: e.clientY }), undefined, height,
+          local({ x: e.clientX, y: e.clientY }), undefined, height, width,
         ),
       )
     }
@@ -170,19 +171,19 @@ function PixelOffice({ light, capacity, agents, visible, selected, screen, inspe
       el.removeEventListener('wheel', wheel)
       window.removeEventListener('keydown', escape)
     }
-  }, [height])
+  }, [height, width])
   useLayoutEffect(() => {
     if (!selected) return
     const a = actors.current.find((a) => a.seat.agent.id === selected)
     if (!a) return
     const c = camera.current
-    const x = ((screen ? a.seat.x + 14 : a.x) / W - 0.5) * c.zoom,
+    const x = (((screen ? a.seat.x + 14 : a.x) - left) / width - 0.5) * c.zoom,
       y = ((screen ? a.seat.y + 40 : a.y - 30) / height - 0.5) * c.zoom
     if (Math.abs(c.x + x) > 0.46 || Math.abs(c.y + y) > 0.45)
-      apply(move(c, c.zoom, center, { x: -x - c.x, y: -y - c.y }, height))
-  }, [selected, screen, height])
+      apply(move(c, c.zoom, center, { x: -x - c.x, y: -y - c.y }, height, width))
+  }, [selected, screen, height, width, left])
   function at(pt: Point) {
-    return hitTarget(building, actors.current, world(camera.current, local(pt), height))
+    return hitTarget(building, actors.current, world(camera.current, local(pt), height, width, left))
   }
   function start(e: React.PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return
@@ -222,7 +223,7 @@ function PixelOffice({ light, capacity, agents, visible, selected, screen, inspe
         c,
         before.distance ? (c.zoom * after.distance) / before.distance : c.zoom,
         local(before.center),
-        local(after.center), height,
+        local(after.center), height, width,
       ),
     )
   }
@@ -241,7 +242,7 @@ function PixelOffice({ light, capacity, agents, visible, selected, screen, inspe
     tap.current = null
   }
   function adjust(step: number) {
-    apply(move(camera.current, camera.current.zoom + step * Math.max(1, camera.current.zoom / 4), center, undefined, height))
+    apply(move(camera.current, camera.current.zoom + step * Math.max(1, camera.current.zoom / 4), center, undefined, height, width))
   }
   function key(e: React.KeyboardEvent) {
     const c = camera.current
@@ -258,16 +259,16 @@ function PixelOffice({ light, capacity, agents, visible, selected, screen, inspe
         apply(home)
         break
       case 'ArrowLeft':
-        apply(move(c, c.zoom, center, { x: 0.09, y: 0 }, height))
+        apply(move(c, c.zoom, center, { x: 0.09, y: 0 }, height, width))
         break
       case 'ArrowRight':
-        apply(move(c, c.zoom, center, { x: -0.09, y: 0 }, height))
+        apply(move(c, c.zoom, center, { x: -0.09, y: 0 }, height, width))
         break
       case 'ArrowUp':
-        apply(move(c, c.zoom, center, { x: 0, y: 0.09 }, height))
+        apply(move(c, c.zoom, center, { x: 0, y: 0.09 }, height, width))
         break
       case 'ArrowDown':
-        apply(move(c, c.zoom, center, { x: 0, y: -0.09 }, height))
+        apply(move(c, c.zoom, center, { x: 0, y: -0.09 }, height, width))
         break
       default:
         return
@@ -285,7 +286,7 @@ function PixelOffice({ light, capacity, agents, visible, selected, screen, inspe
     <section className={'scene panel' + (expanded ? ' expanded' : '')}>
       <div
         className="viewport"
-        style={expanded ? undefined : { aspectRatio: W + ' / ' + H }}
+        style={expanded ? undefined : { width: '100%', aspectRatio: Math.max(W / H, Math.min(width / height, 3)), minHeight: 200 }}
         tabIndex={0}
         ref={viewport}
         role="region"
@@ -299,7 +300,7 @@ function PixelOffice({ light, capacity, agents, visible, selected, screen, inspe
         onLostPointerCapture={end}
       >
         <canvas
-          width={W}
+          width={width}
           height={height}
           style={{ imageRendering: 'pixelated' }}
           ref={canvas}
@@ -322,7 +323,7 @@ function PixelOffice({ light, capacity, agents, visible, selected, screen, inspe
             <button aria-label="Reset zoom" title="Fit building" onClick={() => apply(home)}>
               {Math.round(zoom * 100)}%
             </button>
-            {tool('plus', 'Zoom in', () => adjust(0.25), zoom >= zoomLimit(height))}
+            {tool('plus', 'Zoom in', () => adjust(0.25), zoom >= zoomLimit(height, width))}
           </div>
           {tool(expanded ? 'shrink' : 'expand', expanded ? 'Exit expanded view' : 'Expand office', () =>
             expand(!expanded),

@@ -20,10 +20,10 @@ export function sunPath(minute: number, orientation = 0) {
   }
 }
 
-export function glazing(b: Building, floor: number, left: boolean): Opening | undefined {
+export function glazing(b: Building, floor: number, left: boolean, x = left ? LEFT : RIGHT): Opening | undefined {
   if (!floor) return left ? 'cafe' : 'atlas'
   if (floor >= b.basement) return
-  const room = b.rooms.find(r => r.floor === floor && r.x === (left ? LEFT : RIGHT))
+  const room = b.rooms.find(r => r.floor === floor && r.x === x)
   if (!room) return 'cafe'
   if (room.team === 'Art') return 'art'
   if (roomTheme(room).kind === 'cyberpunk') return 'cyberpunk'

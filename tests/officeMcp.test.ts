@@ -15,7 +15,10 @@ test('office utilities use actual MCP initialization, listing and concurrent rea
   const [stamp, checklist] = await Promise.all([
     client.call('get_office_time'), client.call('get_review_checklist'),
   ])
-  assert.ok(Date.parse(stamp) >= started && Date.parse(stamp) <= Date.now())
+  // Two processes can disagree by a clock tick, notably on Windows.
+  const tolerance = 1000
+  const reported = Date.parse(stamp)
+  assert.ok(reported >= started - tolerance && reported <= Date.now() + tolerance, stamp)
   assert.match(checklist, /independent reviewer/)
   await assert.rejects(client.call('unknown'), /not allowed/)
   client.close()

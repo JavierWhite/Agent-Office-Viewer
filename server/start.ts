@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { join, extname } from 'node:path'
 import { readWebModel } from './webModel.ts'
 import { createSetup } from './setup.ts'
+import { handleSignals } from './shutdown.ts'
 
 const dist = join(import.meta.dirname, '..', 'dist')
 const api = createSetup()
@@ -42,6 +43,7 @@ const server = createServer((req, res) => {
   })
 })
 server.once('close', api.close)
+handleSignals(api.close)
 server.on('error', (err: NodeJS.ErrnoException) => {
   if (err.code === 'EADDRINUSE') {
     console.error('Port ' + port + ' is busy. Close the other instance or choose a different AGENT_OFFICE_PORT.')

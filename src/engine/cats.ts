@@ -1,4 +1,4 @@
-import { aisle, LEFT, LIFT, RIGHT, seatX, type Building } from './layout.ts'
+import { aisle, LEFT, LIFT, RIGHT, ROOM, W, order, seatX, type Building } from './layout.ts'
 import type { Actor } from './activity.ts'
 import { width, type Paint } from './pixels.ts'
 
@@ -27,14 +27,15 @@ const cats = {
   },
 }
 type Cat = keyof typeof cats
-const visit = 10000
 const ride = 1150
-const floorTime = visit * 2 + ride
 
 // Both cats visit each side of a floor before boarding. The last lift trip
 // returns to the café. Sampling elapsed time keeps pause and redraws deterministic.
 export function catPosition(building: Building, name: Cat, time: number) {
   const floors = building.basement // Server equipment is off limits, including on overflow layouts.
+  const extra = Math.max(-building.left, building.left + building.width - W)
+  const visit = 10000 + extra * 20
+  const floorTime = visit * 2 + ride
   const period = floors * floorTime + (floors - 2) * ride
   // Include the extra return-lift time for each pair of overflow floors.
   // Otherwise both cats eventually meet in the lift in a tall office.
@@ -56,13 +57,16 @@ export function catPosition(building: Building, name: Cat, time: number) {
   // partners every lap. The lift and far end stay on schedule.
   const outward = local < visit / 2
   const leg = Math.min(local, visit - local)
-  const walk = name === 'Miso' ? 3400 : 3200
-  const far = floor === 0 ? (side > 0 ? 227 : 264) : LIFT - LEFT - 48
+  const span = floor && floor <= order.length / 2
+    ? (side < 0 ? -building.left : building.left + building.width - W) : 0
+  const walk = (name === 'Miso' ? 3400 : 3200) + span * 10
+  const far = floor === 0 ? (side > 0 ? 227 : 264) : LIFT - LEFT - 48 + span
   // Pepper starts halfway down the building. Its first upstairs visits
   // belong to the same round as Miso's first trip through those rooms.
   const round = lap - Number(name === 'Pepper' && floor < midway)
   const slot = round + (name === 'Miso' ? 0 : 2) + (outward ? 0 : 1)
-  const desk = (side < 0 ? LEFT : RIGHT) + seatX(slot % 4) - 7
+  const column = Math.floor(Math.max(0, round) / 4) % (span / ROOM + 1)
+  const desk = (side < 0 ? LEFT : RIGHT) + side * column * ROOM + seatX(slot % 4) - 7
   const target = floor ? desk : side < 0 ? LEFT + 104 + (slot % 5) * 43 : RIGHT + 203 - 7
   const stop = Math.abs(target - LIFT) - 20
   const start = (stop / far) * walk

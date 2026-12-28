@@ -2,9 +2,16 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$RuntimeArchive,
-    [Parameter(Mandatory)][string]$Output
+    [Parameter(Mandatory)][string]$Output,
+    [ValidateNotNull()][scriptblock]$Signer,
+    [ValidateNotNullOrEmpty()][string]$ExpectedPublisher
 )
 $ErrorActionPreference = 'Stop'
+$signing = @{}
+if ($PSBoundParameters.ContainsKey('Signer') -or $PSBoundParameters.ContainsKey('ExpectedPublisher')) {
+    if (-not $Signer -or [string]::IsNullOrWhiteSpace($ExpectedPublisher)) { throw 'Supply both Signer and ExpectedPublisher.' }
+    $signing = @{ Signer = $Signer; ExpectedPublisher = $ExpectedPublisher }
+}
 $repo = (Resolve-Path "$PSScriptRoot/../..").Path
 $archive = (Resolve-Path -LiteralPath $RuntimeArchive).Path
 if ((Get-FileHash -LiteralPath $archive).Hash -ne '97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc') {
@@ -38,9 +45,9 @@ if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notm
 $prefix = "$Output\Agent-Office-$version-windows-x64"
 $zip = "$prefix-Portable.zip"
 $installer = "$prefix-Setup.exe"
-& "$PSScriptRoot/Build.ps1" -Mode Launcher -Output "$stage\Agent Office.exe"
+& "$PSScriptRoot/Build.ps1" @signing -Mode Launcher -Output "$stage\Agent Office.exe"
 [IO.Compression.ZipFile]::CreateFromDirectory($stage,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
-& "$PSScriptRoot/Build.ps1" -Mode Installer -Archive $zip -Output $installer
+& "$PSScriptRoot/Build.ps1" @signing -Mode Installer -Archive $zip -Output $installer
 $verify = Start-Process -FilePath $installer -ArgumentList '/verify' -WindowStyle Hidden -PassThru -Wait
 if ($verify.ExitCode -ne 0) { throw 'The embedded archive failed verification.' }
 $checks = foreach ($path in $installer,$zip) {

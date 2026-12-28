@@ -13,14 +13,14 @@ export const minZoom = 0.5,
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 
 // Offsets are fractions of the fitted canvas, so a resize keeps the same focal point.
-export function fit(view: Size, height: number): Size {
-  const scale = Math.min(view.width / W, view.height / height)
-  return { width: W * scale, height: height * scale }
+export function fit(view: Size, height: number, width = W): Size {
+  const scale = Math.min(view.width / width, view.height / height)
+  return { width: width * scale, height: height * scale }
 }
-export const zoomLimit = (height: number) => maxZoom * Math.max(1, height / H)
+export const zoomLimit = (height: number, width = W) => maxZoom * Math.max(1, height / H, width / W)
 
-export function move(c: Camera, zoom: number, from: Point, to: Point = from, height = H): Camera {
-  zoom = clamp(zoom, minZoom, zoomLimit(height))
+export function move(c: Camera, zoom: number, from: Point, to: Point = from, height = H, width = W): Camera {
+  zoom = clamp(zoom, minZoom, zoomLimit(height, width))
   const limit = Math.abs(zoom - 1) / 2 + 0.12
   const ratio = zoom / c.zoom
   return {
@@ -29,8 +29,8 @@ export function move(c: Camera, zoom: number, from: Point, to: Point = from, hei
     y: clamp(to.y - (from.y - c.y) * ratio, -limit, limit),
   }
 }
-export function world(c: Camera, point: Point, height: number): Point {
-  return { x: ((point.x - c.x) / c.zoom + 0.5) * W, y: ((point.y - c.y) / c.zoom + 0.5) * height }
+export function world(c: Camera, point: Point, height: number, width = W, left = 0): Point {
+  return { x: ((point.x - c.x) / c.zoom + 0.5) * width + left, y: ((point.y - c.y) / c.zoom + 0.5) * height }
 }
 export function gesture(pointers: Map<number, Point>) {
   const [a, b] = pointers.values()

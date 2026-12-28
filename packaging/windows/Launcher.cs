@@ -78,8 +78,13 @@ internal sealed class Launcher
         var fields = File.ReadAllText(state).Split(' ');
         int pid;
         long ticks;
-        if (fields.Length != 2 || !Int32.TryParse(fields[0], out pid) || !Int64.TryParse(fields[1], out ticks))
-            throw new IOException("Invalid local server record.");
+        // An interrupted write from an older launcher cannot prove ownership.
+        // A live endpoint still requires an exact process match. Only a free
+        // port and a successful start can produce a replacement record.
+        if (fields.Length != 2 ||
+            !Int32.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out pid) || pid <= 0 ||
+            !Int64.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out ticks) || ticks <= 0)
+            return null;
         Process owner;
         try { owner = Process.GetProcessById(pid); }
         catch (ArgumentException) { return null; }
@@ -91,6 +96,28 @@ internal sealed class Launcher
         catch { owner.Dispose(); throw; }
         owner.Dispose();
         return null;
+    }
+
+    void RecordOwner(Process child)
+    {
+        string temporary = state + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        Office.CheckPath(temporary);
+        bool created = false;
+        try {
+            using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
+                created = true;
+                using (var writer = new StreamWriter(file))
+                    writer.Write(String.Format(CultureInfo.InvariantCulture, "{0} {1}",
+                        child.Id, child.StartTime.ToUniversalTime().Ticks));
+            }
+            Office.CheckPath(state);
+            if (File.Exists(state)) File.Replace(temporary, state, null);
+            else File.Move(temporary, state);
+            created = false;
+        }
+        finally {
+            if (created) File.Delete(temporary);
+        }
     }
 
     void Start()
@@ -107,15 +134,12 @@ internal sealed class Launcher
         info.EnvironmentVariables["AGENT_OFFICE_PORT"] = port;
         using (var child = Process.Start(info)) {
             try {
+                ServerLifetime.Attach(child);
                 var timer = Stopwatch.StartNew();
                 while (timer.ElapsedMilliseconds < 15000 && !child.WaitForExit(125)) {
                     if (!Online()) continue;
                     if (child.HasExited) break;
-                    Office.CheckPath(state);
-                    if (File.Exists(state)) File.Delete(state);
-                    using (var file = new FileStream(state, FileMode.CreateNew, FileAccess.Write))
-                    using (var writer = new StreamWriter(file))
-                        writer.Write(child.Id + " " + child.StartTime.ToUniversalTime().Ticks);
+                    RecordOwner(child);
                     return;
                 }
                 throw new IOException("The local server did not start. Re-extract Agent Office or choose another port.");
@@ -161,18 +185,38 @@ internal sealed class Launcher
             catch (AbandonedMutexException) { }
             try {
                 var running = Online();
+                if (running) {
+                    // Identical UI assets can also be served by another copy.
+                    // Never attach a client to a different installation's Live session.
+                    using (var owner = Owner()) {
+                        if (owner == null) throw new IOException("Another copy of Agent Office is using port " +
+                            port + ". Stop it from its launcher or set AGENT_OFFICE_PORT to a different port.");
+                    }
+                }
                 if (action == "/check") {
                     if (!running) throw new IOException("Agent Office is not running.");
                     return;
                 }
                 if (action == "/stop") {
                     if (running) Stop();
+                    else {
+                        using (var owner = Owner()) {
+                            if (owner != null) throw new IOException(
+                                "The server process is still present but is not responding. Try again shortly.");
+                        }
+                    }
                     return;
                 }
                 if (!running) Start();
                 if (action == "/smoke" && !running) Stop();
-                if (action == "/desktop") Process.Start(new ProcessStartInfo(browser, "--app=" + url) { UseShellExecute = false });
-                if (action == "/web") Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                try {
+                    if (action == "/desktop") Process.Start(new ProcessStartInfo(browser, "--app=" + url) { UseShellExecute = false });
+                    if (action == "/web") Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                }
+                catch (System.ComponentModel.Win32Exception ex) {
+                    throw new IOException("Windows could not open the requested view. The server is running at " +
+                        url + " Try the other view or choose Stop server in this launcher.", ex);
+                }
             }
             finally { gate.ReleaseMutex(); }
         }
@@ -197,7 +241,7 @@ internal sealed class Launcher
                 var action = button == desktop ? "/desktop" : button == web ? "/web" : "/stop";
                 button.Click += async delegate {
                     if (busy) return;
-                    if (action == "/stop" && MessageBox.Show("Stop this copy's local server? Active work may be interrupted.",
+                    if (action == "/stop" && MessageBox.Show("Stop this copy's server and its running helpers? Finish or cancel active work first. Unsaved progress may be lost.",
                         Office.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                     busy = true;
                     desktop.Enabled = web.Enabled = stop.Enabled = false;

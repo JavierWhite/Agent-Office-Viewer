@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { type Harness, localModel, localModels as candidates, managerModel, type Allocation, type LocalPhase } from '../src/types/atlas.ts'
 import { harnessTokens, logUsage, tokenFields } from './usageEvents.ts'
 import { object, parse } from './session.ts'
+import { assertRunning, onShutdown, ownGroup, signalTree } from './shutdown.ts'
 
 // The local adapters require a nonempty placeholder. Ollama runs without credentials.
 const placeholderForLocalOllama = 'ollama'
@@ -351,18 +352,23 @@ export const runLocal: Run = async (tool, task, signal, allocation, report, quic
     await warmModel(signal, allocation?.model ?? localModel)
   }
   signal.throwIfAborted()
-  const root = await mkdtemp(join(tmpdir(), 'agent-office-'))
+  let running: ReturnType<typeof spawn> | undefined
+  const release = onShutdown(kind => { if (running) signalTree(running, kind) })
+  const root = await mkdtemp(join(tmpdir(), 'agent-office-')).catch((err: unknown) => { release(); throw err })
   try {
     const { command, args, env } = invocation(tool, root, allocation, quickLead, briefTurn)
     for (const dir of ['codex', 'claude', 'local', 'roaming', 'desk']) await mkdir(join(root, dir))
+    assertRunning()
     return await new Promise<string>((resolve, reject) => {
       const proc = spawn(command, args, {
         cwd: join(root, 'desk'),
         env,
         shell: false,
+        detached: ownGroup,
         windowsHide: true,
         stdio: ['pipe', 'pipe', 'ignore'],
       })
+      running = proc
       let grace: ReturnType<typeof setTimeout> | undefined
       let stopped: 'timeout' | 'overflow' | 'cancelled' | undefined
       let cleanedUp = false
@@ -370,7 +376,7 @@ export const runLocal: Run = async (tool, task, signal, allocation, report, quic
         if (stopped) return
         stopped = reason
         clearTimeout(grace)
-        proc.kill()
+        signalTree(proc)
       }
       const cancel = () => stop('cancelled')
       const timeout = setTimeout(() => stop('timeout'), 180000)
@@ -421,5 +427,6 @@ export const runLocal: Run = async (tool, task, signal, allocation, report, quic
   } finally {
     phase?.('cleanup')
     await rm(root, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
+    release()
   }
 }
