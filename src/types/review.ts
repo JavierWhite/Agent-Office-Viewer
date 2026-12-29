@@ -28,15 +28,6 @@ export interface ProjectReview {
     changes: { path: string; status: string }[]
     history: { hash: string; subject: string; at: number }[]
   }
-  commands: { command: string; runsCode: boolean }[]
   truncated: boolean
   notes: string[]
-}
-
-export interface TerminalResult {
-  command: string
-  output: string
-  exitCode: number
-  durationMs: number
-  truncated: boolean
 }

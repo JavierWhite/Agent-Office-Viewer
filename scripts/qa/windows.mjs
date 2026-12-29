@@ -22,7 +22,8 @@ const edge = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles]
 assert(edge, 'Edge required for browser and app-window checks')
 assert.equal(process.execPath.toLowerCase(), join(portable, 'runtime/node.exe').toLowerCase())
 assert.equal(process.env.PATH, join(process.env.SystemRoot, 'System32'))
-assert(!existsSync(join(portable, 'node_modules')))
+assert.deepEqual(readdirSync(join(portable, 'node_modules/@lydell')).sort(), ['node-pty', 'node-pty-win32-x64'])
+assert.deepEqual(readdirSync(join(portable, 'node_modules')), ['@lydell'])
 assert(process.platform === 'win32' && process.arch === 'x64' && process.versions.node.startsWith('24.'))
 
 async function run(exe, args, success = true, env = process.env) {

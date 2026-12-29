@@ -1,17 +1,17 @@
 import { WorkflowSummary } from './WorkflowSummary'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { projectRequest } from '../hooks/useAtlas'
 import { loadAttachment, savedFolder, type ProjectAttachment } from '../hooks/projectSetup'
 import type { Mission, ProjectInfo, Review } from '../types/atlas'
 import type { ProjectReview } from '../types/review'
 import { Icon, type IconName } from './Icon'
-import { ProjectTerminal } from './ProjectTerminal'
 import { ProjectTree } from './ProjectTree'
 import { PathMode } from './PathMode'
 import { GitGraph } from './GitGraph'
 import { ReviewPath } from './ReviewPath'
 
+const ProjectTerminal = lazy(() => import('./ProjectTerminal'))
 const views = [
   ['Git', 'branch'],
   ['File tree', 'code'],
@@ -33,13 +33,12 @@ export function ReviewProject({ mission, prepareTask }: {
   const [pending, wait] = useState(false)
   const [draft, edit] = useState<string>()
   const [error, fail] = useState('')
-  const [running, setRunning] = useState(false)
   const { state, hash, key } = useLocation()
   const initialView = hash === '#git' ? 'Git' : state?.view === 'Plugins' ? 'Plugins' : 'File tree'
   const [view, setView] = useState<View>(initialView)
   const [absolute, setAbsolute] = useState(false)
   const [graph, setGraph] = useState(true)
-  const busy = pending || !!request || running
+  const busy = pending || !!request
   const repo = project?.repository
   const proposal = mission?.project && (mission.status === 'review' || (
     mission.status === 'running' && mission.project.count > 0
@@ -47,7 +46,7 @@ export function ReviewProject({ mission, prepareTask }: {
 
   const visited = useRef<string>('')
   useEffect(() => {
-    if (visited.current === key || running) return
+    if (visited.current === key) return
     visited.current = key
     if (initialView !== 'File tree') {
       setView(initialView)
@@ -58,7 +57,7 @@ export function ReviewProject({ mission, prepareTask }: {
       panel?.focus({ preventScroll: true })
       panel?.scrollIntoView({ block: 'start' })
     }
-  }, [initialView, hash, key, running])
+  }, [initialView, hash, key])
   useEffect(() => {
     if (!request) return
     let current = true
@@ -238,7 +237,6 @@ export function ReviewProject({ mission, prepareTask }: {
                 <button
                   key={name}
                   aria-pressed={view === name}
-                  disabled={running && name !== view}
                   onClick={() => setView(name)}
                 >
                   <Icon name={icon} size={16} />{name}
@@ -320,12 +318,9 @@ export function ReviewProject({ mission, prepareTask }: {
               </ul>
             )}
             {view === 'Terminal' && (
-              <ProjectTerminal
-                key={project.token}
-                project={project}
-                running={running}
-                setRunning={setRunning}
-              />
+              <Suspense fallback={<p className="hr-muted" role="status">Loading the terminal…</p>}>
+                <ProjectTerminal key={project.path} path={project.path} />
+              </Suspense>
             )}
           </>
         )}

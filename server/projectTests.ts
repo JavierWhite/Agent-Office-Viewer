@@ -79,12 +79,6 @@ function packageTool(id: 'pnpm' | 'npm') {
   }
 }
 
-export function buildCommands() {
-  return (['npmBuild', 'pnpmBuild'] as const)
-    .filter((id) => !win || packageTool(id === 'npmBuild' ? 'npm' : 'pnpm'))
-    .map((id) => ({ id, label: labels[id] }))
-}
-
 export function inspectProject(input: unknown, directory?: string): ProjectInfo {
   const path = projectRoot(input, directory)
   const tests: ProjectInfo['tests'] = []

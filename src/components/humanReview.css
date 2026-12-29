@@ -175,7 +175,6 @@
 .hr-inline,
 .hr-actions,
 .hr-tabs,
-.hr-command,
 .hr-form {
   flex-wrap: wrap;
 }
@@ -301,18 +300,11 @@
   user-select: all;
   min-width: 0;
 }
-.hr-form,
-.hr-command {
+.hr-form {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.hr-presets button, .hr-command input { font-family: ui-monospace, Consolas, monospace; }
-.hr-presets button:not(:disabled):hover, .hr-presets button[aria-pressed="true"] {
-  background: var(--gold);
-  color: var(--contrast);
-}
-.hr-command input,
 .hr-form input {
   flex: 1 1 240px;
 }
@@ -425,36 +417,26 @@
   align-items: center;
   gap: 8px;
 }
-.hr-confirm {
-  display: grid;
-  gap: 10px;
-  border: 1px solid var(--health-warning);
-  border-radius: 5px;
-  padding: 14px;
-  background: var(--pale);
-}
-.hr-output {
-  padding: 14px;
-  background: #111429;
-  color: #e6f2ff;
-  border-radius: 7px;
-  border: 1px solid var(--edge);
+.hr-terminal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  min-height: 38px;
   font-size: 13px;
 }
-.hr-output > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  color: #89ffbd;
-  margin-bottom: 10px;
+.hr-screen {
+  height: min(480px, 60vh);
+  min-width: 0;
+  overflow: hidden;
+  resize: vertical;
+  padding: 10px 4px 10px 12px;
+  background: #111429;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
 }
-.hr-output pre {
-  max-height: 50vh;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
+.hr-screen:focus-within { outline: 2px solid var(--review-focus); outline-offset: 1px; }
 @media (max-width: 850px) {
   .hr-dashboard {
     grid-template-columns: minmax(0, 1fr);

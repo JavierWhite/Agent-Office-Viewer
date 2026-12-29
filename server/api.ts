@@ -14,7 +14,8 @@ import { inspectProject, pickFolder, projectSpec } from './projectTests.ts'
 import { availableModels, checkModel, LocalTaskError } from './runner.ts'
 import { object, parse } from './session.ts'
 import { ServiceRegistry } from './services.ts'
-import { HumanReview } from './review.ts'
+import { projectOverview } from './review.ts'
+import { Terminals } from './terminal.ts'
 
 export const historyPath = () =>
   join(process.env.LOCALAPPDATA || join(homedir(), '.local', 'share'), 'AgentOffice')
@@ -38,7 +39,7 @@ export function createApi(
   const sessions = new OfficeSessions(getOffice === localOffice ? historyPath() : undefined)
   let readingHistory = false
   let registry: ServiceRegistry | undefined
-  const review = new HumanReview()
+  const terminals = new Terminals(getOffice === localOffice ? historyPath() : undefined)
   let desk: Dispatch | undefined
   let sweep: NodeJS.Timeout | undefined
   function start() {
@@ -128,9 +129,11 @@ export function createApi(
         }
         return respond(200, await readFeed(range as Range, undefined, undefined, enabled))
       }
-      if (!['/api/atlas', '/api/project', '/api/services', '/api/session'].includes(url.pathname))
+      if (!['/api/atlas', '/api/project', '/api/terminal', '/api/services', '/api/session'].includes(url.pathname))
         return respond(404, { error: 'Unknown endpoint.' })
       if (url.pathname === '/api/services' && req.method !== 'POST') return respond(405, { error: 'Expected POST.' })
+      if (url.pathname === '/api/terminal' && req.method === 'GET')
+        return terminals.stream(url.searchParams.get('id'), res)
       const office = start()
       if (req.method === 'GET' && url.pathname === '/api/session') return respond(200, sessions.state)
       if (req.method === 'GET' && url.pathname === '/api/atlas') {
@@ -225,22 +228,11 @@ export function createApi(
         registry ??= getRegistry()
         return respond(200, registry.change(data))
       }
+      if (url.pathname === '/api/terminal') return respond(200, await terminals.act(data, historyPath()))
       if (url.pathname === '/api/project') {
         if (data.action === 'overview') {
-          const info = await review.overview(data.path, historyPath())
+          const info = await projectOverview(data.path, historyPath())
           return respond(200, { ...info, workflow: inspectWorkflow(info.path) })
-        }
-        if (data.action === 'terminal') {
-          const abort = new AbortController()
-          const cancel = () => abort.abort()
-          res.once('close', cancel)
-          try {
-            const result = await review.terminal(data, historyPath(), abort.signal)
-            if (!res.destroyed) respond(200, result)
-          } finally {
-            res.off('close', cancel)
-          }
-          return
         }
         if (data.action === 'pick') {
           const path = await pickFolder()
@@ -379,6 +371,7 @@ export function createApi(
   }
   return Object.assign(scoped, { start, busy: () => desk?.sessionLocked ?? false, close: () => {
     clearInterval(sweep)
+    terminals.close()
     desk?.tools.close()
     sessions.system.setActive(false)
     registry?.close()

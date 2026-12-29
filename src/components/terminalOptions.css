@@ -1,0 +1,8 @@
+.terminal-options .panel-head small { font-weight: 700; color: var(--muted); }
+.terminal-options > div:last-child { padding: 14px 18px; display: grid; gap: 12px; font-size: 14px; line-height: 1.45; }
+.terminal-options li { padding-block: 10px; border-top: 1px solid var(--line); }
+.terminal-options li:last-child { border-bottom: 1px solid var(--line); }
+.settings-content .terminal-options label { display: flex; flex-flow: row; align-items: center; gap: 9px; font-weight: 700; }
+.settings-content .terminal-options input { width: auto; flex: none; }
+.terminal-options li p { color: var(--muted); font-size: 13px; margin: 3px 0 0 24px; overflow-wrap: anywhere; }
+.terminal-options p[role=alert] { color: var(--health-bad); }

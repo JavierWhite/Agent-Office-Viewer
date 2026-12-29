@@ -16,6 +16,7 @@ import { Integrations } from './Integrations'
 import { AgentManager } from './AgentManager'
 import { AgentTools } from './AgentTools'
 import { IdleCleanup } from './IdleCleanup'
+import { TerminalOptions } from './TerminalOptions'
 import type { useAgents } from '../hooks/useAgents'
 import type { OfficeSession } from '../types/sessionOptions'
 
@@ -26,6 +27,7 @@ const sections = [
   ['integrations', 'Integrations', 'chip'],
   ['building', 'Building', 'office'],
   ['cleanup', 'Idle cleanup', 'time'],
+  ['terminal', 'Terminal', 'terminal'],
 ] as const
 
 interface Props {
@@ -146,6 +148,7 @@ export function Settings({ setup, navigation, office, live, zone, setZone, agent
         {current === 'tabs' && <TabEditor {...navigation} />}
         <div hidden={current !== 'integrations'}><Integrations connection={connection} agents={agents} office={office} /></div>
         <div hidden={current !== 'cleanup'}><IdleCleanup office={office} live={live} /></div>
+        {current === 'terminal' && <TerminalOptions live={live} />}
         <div hidden={current !== 'building'}><BuildingCapacity agents={agents} live={live} capacity={capacity} setCapacity={setCapacity} /></div>
         <details hidden={current !== 'live-team'} className="panel settings-add">
           <summary><Icon name="plus" /> Add an agent</summary>
