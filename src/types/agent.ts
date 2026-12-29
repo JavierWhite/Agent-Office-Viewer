@@ -29,6 +29,8 @@ export interface Agent extends Wardrobe {
   model: string
   modelType: ModelType
   harness: string
+  /** Started from the Codex or Claude desktop app. */
+  desktop?: boolean
   skills: string[]
   status: AgentStatus
   runtimeStatus?: RuntimeStatus

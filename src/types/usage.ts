@@ -13,6 +13,8 @@ export interface UsageEvent extends Tokens {
   harness: string
   model: string
   local: boolean
+  /** Recorded by a desktop app that shares its log folder with the command line tool. */
+  desktop?: boolean
   cost?: number
 }
 export interface ModelUsage extends Tokens {
@@ -22,6 +24,8 @@ export interface ModelUsage extends Tokens {
   last: number
   records: number
   priced: number
+  /** Tokens recorded from the desktop app. Included in the totals. */
+  desktop: number
   cost: number
   unpriced: Tokens
 }

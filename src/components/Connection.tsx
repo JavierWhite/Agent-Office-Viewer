@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ranges, type Range } from '../types/feed'
+import { ranges, sourceNames, type Range } from '../types/feed'
 import type { useAgents } from '../hooks/useAgents'
 import { Icon } from './Icon'
 
@@ -88,7 +88,7 @@ export function Connection({ state, reset, showDemo }: { state: State; reset: ()
                   </select>
                 </label>
                 <div className="sources">
-                  {['Codex', 'Claude Code', 'OpenCode', 'Custom JSON'].map((name) => {
+                  {sourceNames.map((name) => {
                     const src = sources.find((s) => s.name === name)
                     return (
                       <div key={name} className="flex gap-4 justify-between">

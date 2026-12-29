@@ -1,9 +1,9 @@
 import type { Agent } from './agent.ts'
 
-export const sourceNames = ['Codex', 'Claude Code', 'OpenCode', 'Custom JSON'] as const
+export const sourceNames = ['Codex', 'Claude Code', 'Claude Desktop', 'OpenCode', 'Custom JSON'] as const
 export type FeedSource = (typeof sourceNames)[number]
 // Interactive snapshots only. Polls and the background monitor retain their smaller samples.
-export const snapshotLimits = { Codex: 384, 'Claude Code': 96, OpenCode: 96 } as const
+export const snapshotLimits = { Codex: 384, 'Claude Code': 96, 'Claude Desktop': 96, OpenCode: 96 } as const
 export type NativeSource = keyof typeof snapshotLimits
 export function nativeSource(source: FeedSource): source is NativeSource {
   return Object.hasOwn(snapshotLimits, source)
