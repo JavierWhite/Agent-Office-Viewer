@@ -4,12 +4,26 @@ import { deflateSync, gzipSync, zstdCompressSync } from 'node:zlib'
 import { webPng } from '../server/webPng.ts'
 
 const scanner = '../scripts/privacy-check.mjs'
-const { inspectBytes }: { inspectBytes: (path: string, bytes: Buffer) => string[] } = await import(scanner)
+type Inspect = (path: string, bytes: Buffer) => string[]
+const { inspectBytes, inspectCommit }: { inspectBytes: Inspect; inspectCommit: Inspect } = await import(scanner)
 const path = ['C:', 'Users', 'studio-fixture', 'file.blend'].join('\\')
 const secret = ['sk-', 'z'.repeat(28)].join('')
 test('a license filename cannot exempt private content from inspection', () => {
   assert.ok(inspectBytes('LICENSE', Buffer.from('MIT License\n' + secret)).includes('credential signature'))
   assert.ok(inspectBytes('LICENSE', Buffer.from(path)).includes('personal path'))
+})
+
+test('commit text accepts only the approved service addresses', () => {
+  const commit = (author: string, body = '') => inspectCommit('[metadata]',
+    Buffer.from('tree 0\nauthor Name <' + author + '> 1 +0000\ncommitter GitHub <' + service('github') + '> 1 +0000\n\n' + body))
+  const service = (name: string) => ['noreply', name + '.com'].join('@')
+  const person = ['someone', 'anthropic.com'].join('@')
+  assert.deepEqual(commit(service('anthropic'), 'Co-Authored-By: Claude <' + service('anthropic') + '>'), [])
+  assert.deepEqual(commit(person).sort(), ['commit or tag email', 'possible email'])
+  assert.deepEqual(commit('x' + service('github')).sort(), ['commit or tag email', 'possible email'])
+  assert.deepEqual(commit(service('github'), 'Thanks ' + person), ['possible email'])
+  assert.ok(commit(service('github'), secret).includes('credential signature'))
+  assert.ok(inspectBytes('notes.md', Buffer.from('<' + service('github') + '>')).includes('possible email'))
 })
 
 function chunk(kind: string, value: Buffer = Buffer.alloc(0)) {

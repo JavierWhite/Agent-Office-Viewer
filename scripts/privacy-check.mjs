@@ -124,6 +124,17 @@ const reviewedCommits = new Map([
   ['22a7419b9adf56f46c2fe7925b0af313c335140eb0460f051d3c7ab266873776', 'PR #1 merge (3376677)'],
 ])
 
+// Owner-approved public service addresses, exact and only in commit or tag
+// text. Everyone else at these domains is still reported.
+const service = /<noreply@(?:github|anthropic)\.com>/g
+export function inspectCommit(path, bytes) {
+  const text = bytes.toString('latin1').replace(service, '<>')
+  const flags = inspectBytes(path, Buffer.from(text, 'latin1'))
+  if (/^(?:author|committer|tagger) .*<[^>\n]+@(?!(?:users\.)?noreply\.github\.com>)/m.test(text))
+    flags.push('commit or tag email')
+  return flags
+}
+
 export function inspectBytes(path, bytes) {
   const flags = new Set()
   if (forbiddenName.test(path) || /(?:^|\/)(?:\.claude\/settings\.local\.json|\.gnupg\/.*|[^/]+\.(?:db|sqlite\d*|log|blend\d+))$/i.test(path))
@@ -263,10 +274,8 @@ async function main() {
     chunk = chunk.subarray(1)
     for (const {scope,path} of rows) {
       if (type === 'tree') continue
-      const flags = data.length === size ? inspectBytes(path,data) : ['oversize object']
-      if ((type === 'commit' || type === 'tag') &&
-        /^(?:author|committer|tagger) .*<[^>\n]+@(?!(?:users\.)?noreply\.github\.com>)/m.test(data.toString('utf8')))
-        flags.push('commit or tag email')
+      const flags = data.length !== size ? ['oversize object'] :
+        type === 'commit' || type === 'tag' ? inspectCommit(path,data) : inspectBytes(path,data)
       const baseline = type === 'commit' && reviewedCommits.get(fingerprint(data))
       if (baseline) {
         const reviewed = new Set(['local account identifier', 'possible email', 'commit or tag email'])
