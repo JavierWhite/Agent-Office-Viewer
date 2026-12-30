@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { activityOf } from '../engine/agentStatus'
 import { initialFilters, type Agent } from '../types/agent'
 import type { Inspect } from './AgentDetailPanel'
@@ -12,9 +12,10 @@ interface Props {
   inspect: Inspect
   search: string
   change: ChangeFilter
+  actions?: ReactNode
 }
 
-export function Roster({ visible, total, inspect, search, change }: Props) {
+export function Roster({ visible, total, inspect, search, change, actions }: Props) {
   const [editing, edit] = useState(Boolean(search))
   function close() {
     edit(false)
@@ -54,6 +55,7 @@ export function Roster({ visible, total, inspect, search, change }: Props) {
           </>
         )}
       </div>
+      {actions}
       {visible.length ? (
         <AgentList agents={ordered} inspect={inspect} />
       ) : (

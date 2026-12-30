@@ -128,7 +128,7 @@ export function useAtlas(live: boolean) {
         }
       | { cancel: string }
       | { retryLocal: string }
-      | { roster: RosterChange }
+      | { roster: RosterChange | import('../types/atlas').TeamTidy }
       | { toolAccess: import('../types/agentTools').ToolAction }
       | { idleCleanup: import('../types/idleCleanup').IdlePolicy }
       | { history: { action: 'clear' | 'restore'; ids: string[] } }

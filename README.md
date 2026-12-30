@@ -64,6 +64,10 @@ First launch asks you to choose Demo or Live. Remembering a choice is optional. 
 
 A fresh Demo session does not initialize the live backend. Once a client connects live, the backend stays active until stopped. Switching views does not end other sessions or cancel work. Source filters apply to the activity feed. Live usage reports may read totals across all supported tools. Use a trusted single-user machine. Loopback and same-origin checks do not authenticate individual local users. Do not share or tunnel the server. Native source overrides are CODEX_HOME, CLAUDE_CONFIG_DIR, CLAUDE_DESKTOP_DIR, OPENCODE_DB and AGENT_OFFICE_DIR. Recent session counts can be partial. The source panel discloses limits.
 
+### Clear finished agents
+
+In Live mode, **Clear finished & unused** above the agent list hides completed and inactive sessions and moves idle specialists to reserve. Review the list first, and use Undo straight afterwards if needed. A hidden session returns when it becomes active again. Logs and usage totals are never deleted.
+
 ### Desktop apps
 
 The desktop apps are read from their own local session logs. No sign-in or setup is needed.

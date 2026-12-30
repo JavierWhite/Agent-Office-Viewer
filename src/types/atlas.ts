@@ -39,6 +39,7 @@ export interface AgentProfile {
   deployment: 'auto' | 'local' | 'cloud'
   model: string
 }
+export type TeamTidy = { action: 'tidy' | 'untidy'; ids: string[] }
 export type RosterChange =
   | ({ action: 'add' } & Omit<Specialist, 'id'>)
   | { action: 'remove' | 'restore'; id: string }
