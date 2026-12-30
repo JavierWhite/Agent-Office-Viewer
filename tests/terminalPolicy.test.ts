@@ -29,6 +29,13 @@ test('risky bash commands are recognized through options, wrappers, quoting and 
     shell: ['bash', 'exec zsh', 'curl https://example.test/x | sh', 'curl -s x | bash -s -- --yes', 'bash <(curl x)', 'sh -c "$(curl x)"',
       'env bash', 'source <(curl x)', 'bash -i', 'cat x | sh -'],
   })
+  // Linux inside Windows can also start Windows programs.
+  expect('bash', {
+    delete: ['cmd.exe /c rd /s /q build', "powershell.exe -c 'Remove-Item x -Recurse'", '/mnt/c/Windows/System32/wsl.exe --unregister Ubuntu'],
+    system: ['shutdown.exe /s', 'wsl.exe --shutdown', 'wsl.exe -t Ubuntu'],
+    shell: ['cmd.exe', 'powershell.exe'],
+    none: ['explorer.exe .', 'cmd.exe /c ver', 'wsl.exe --list --verbose'],
+  })
   assert.deepEqual(risks('sudo rm -rf /', 'bash'), ['admin', 'delete'])
   assert.deepEqual(risks('sudo -i', 'bash'), ['admin', 'shell'])
   assert.deepEqual(risks('su', 'bash'), ['admin', 'shell'])

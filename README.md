@@ -84,7 +84,7 @@ Management and chat are optional. Atlas can call installed Codex, Claude Code an
 
 ## Project terminal
 
-Human review > Project > Terminal opens a real shell in the selected folder: PowerShell on Windows, bash on Ubuntu. It runs under your account, loads your profile and keeps running while you use other pages. It closes with the office.
+Human review > Project > Terminal opens a real shell in the selected folder: bash on Ubuntu and, on Windows, bash in your default Linux distribution (WSL). Windows drives are under `/mnt`, so `C:\Projects` is `/mnt/c/Projects`. If Windows has no Linux distribution, the terminal opens PowerShell instead. Run `wsl --install` once to add Ubuntu. The terminal runs under your account, loads your profile and keeps running while you use other pages. It closes with the office.
 
 Commands that can cause lasting damage are blocked until you turn them on in **Settings > Terminal**. The groups are deleting folders and groups of files (such as `rm -rf`), discarding Git work, running as administrator, formatting drives, reconfiguring the computer and opening another shell. The office checks each command you type before the shell runs it. This prevents accidents and is not a security barrier. Scripts, programs and shell functions you start are not checked.
 
