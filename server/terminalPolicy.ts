@@ -345,3 +345,21 @@ export function risks(text: string, dialect: Dialect): TerminalRisk[] {
   inspect(text, dialect, risk => found.add(risk), 0)
   return [...found]
 }
+
+const unclear = new Set(['cd', 'chdir', 'sl', 'set-location', 'pushd', 'popd', 'push-location', 'pop-location',
+  'source', '.', 'eval', 'alias', 'set-alias', 'xargs'])
+
+// The commands on a line that always mean the same thing in the same folder.
+// Nothing is returned for a line with variables, wildcards, pipes, nested
+// commands or a change of folder.
+export function plainCommands(text: string, dialect: Dialect) {
+  const line = text.replace(/\s\d?>\s*(?:&\d|\/dev\/null|\$null)(?=\s|;|$)/g, '')
+  if (/[$`(){}<>|*?[\]~%@]|(?:^|[^&])&(?:[^&]|$)/.test(line)) return []
+  const found = segments(line, dialect)
+  if (found.some(({ words }) => unclear.has(base(words[0] ?? '')))) return []
+  return found.map(segment => {
+    const risks = new Set<TerminalRisk>()
+    check(segment, dialect, risk => risks.add(risk), 0)
+    return { words: segment.words, risks: [...risks] }
+  })
+}

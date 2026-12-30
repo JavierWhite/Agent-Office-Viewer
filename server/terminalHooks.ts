@@ -14,9 +14,9 @@ unset AGENT_OFFICE_HOOK AGENT_OFFICE_GUARD AGENT_OFFICE_RELAY
 
 __office_ask() {
   local reply= port=\${__office_guard_address% *} key=\${__office_guard_address#* }
-  { { printf '%s\0%s\0' "$key" "$1" >&9; IFS= read -r -d '' -t 5 reply <&9; } 9<>"/dev/tcp/127.0.0.1/$port"; } 2>/dev/null ||
+  { { printf '%s\0%s\0%s\0' "$key" "$1" "$PWD" >&9; IFS= read -r -d '' -t 5 reply <&9; } 9<>"/dev/tcp/127.0.0.1/$port"; } 2>/dev/null ||
     # Linux inside Windows may not reach the office directly. Its Node.js can.
-    { [[ -n $__office_relay ]] && IFS= read -r -d '' -t 10 reply < <(printf '%s\0%s\0' "$key" "$1" |
+    { [[ -n $__office_relay ]] && IFS= read -r -d '' -t 10 reply < <(printf '%s\0%s\0%s\0' "$key" "$1" "$PWD" |
       "$__office_relay" -e "s=require('net').connect(+process.argv[1],'127.0.0.1');process.stdin.pipe(s,{end:false});s.pipe(process.stdout)" "$port" 2>/dev/null); } ||
     reply='Blocked by Agent Office. The command check did not answer.'
   __office_reply=$reply
@@ -26,10 +26,10 @@ __office_check() {
   # Only commands typed at the prompt: not completions, functions or scripts.
   [[ \${#FUNCNAME[@]} -gt 1 || -n \${COMP_LINE-} || $1 == __office_* ]] && return 0
   if ((BASH_VERSINFO[0] >= 4)); then
-    [[ -n \${__office_seen[x$1]-} ]] && return 0
+    [[ -n \${__office_seen[x$PWD:$1]-} ]] && return 0
   fi
   if __office_ask "$1"; then
-    ((BASH_VERSINFO[0] >= 4)) && __office_seen[x$1]=1
+    ((BASH_VERSINFO[0] >= 4)) && __office_seen[x$PWD:$1]=1
     return 0
   fi
   printf '\033[33m%s\033[0m\n' "$__office_reply" >&2
@@ -79,7 +79,8 @@ function global:__office_ask([string]$Command) {
     $client.ReceiveTimeout = 5000
     $stream = $client.GetStream()
     $zero = [string][char]0
-    $bytes = [Text.Encoding]::UTF8.GetBytes($global:__office.Address[1] + $zero + $Command.Replace($zero, '') + $zero)
+    $folder = if ($PWD.Provider.Name -eq 'FileSystem') { $PWD.ProviderPath } else { '' }
+    $bytes = [Text.Encoding]::UTF8.GetBytes($global:__office.Address[1] + $zero + $Command.Replace($zero, '') + $zero + $folder + $zero)
     $stream.Write($bytes, 0, $bytes.Length)
     $answer = [IO.StreamReader]::new($stream, [Text.Encoding]::UTF8).ReadToEnd()
     if (!$answer.EndsWith($zero)) { throw 'Incomplete answer.' }

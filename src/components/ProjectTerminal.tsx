@@ -153,6 +153,7 @@ export default function ProjectTerminal({ path }: { path: string }) {
       {settings && <p className="hr-muted">
         {!allowed.length ? 'Commands that can cause damage, such as rm -rf, are blocked. '
           : 'Allowed risky commands: ' + allowed.map(risk => risk.label.toLowerCase()).join(', ') + '. '}
+        {settings.mode === 'history' && 'Commands you approved in chats run in the same folder. '}
         <Link className="underline" to="/settings#terminal">Terminal options</Link>
       </p>}
     </div>

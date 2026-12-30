@@ -104,7 +104,7 @@ function readRecord(log: Log, source: Source, line: string, offset: number, now:
 // Read appended data once per file. Cache only numerical records and opaque deduplication
 // keys. Skip large payloads and retry incomplete final lines on the next refresh.
 const chunkSize = 512 * 1024
-async function* contents(path: string, start: number, size: number) {
+export async function* contents(path: string, start: number, size: number) {
   if (path.endsWith('.zst')) {
     // Codex compresses cold sessions. Errors reach the reader through the stream.
     yield* pipeline(createReadStream(path), createZstdDecompress(), () => {}) as AsyncIterable<Buffer>
