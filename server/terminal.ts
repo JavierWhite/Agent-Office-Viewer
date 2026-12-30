@@ -6,17 +6,20 @@ import { createServer, type Server, type Socket } from 'node:net'
 import { delimiter, isAbsolute, join } from 'node:path'
 import type { IPty } from '@lydell/node-pty'
 import {
-  terminalRisks, type TerminalEvent, type TerminalRisk, type TerminalSession, type TerminalSettings,
+  terminalRisks, type TerminalEvent, type TerminalMode, type TerminalRisk, type TerminalSession, type TerminalSettings,
 } from '../src/types/terminal.ts'
 import { projectRoot } from './projectFiles.ts'
 import { LocalTaskError } from './runner.ts'
 import type { RecordData } from './session.ts'
+import { Approvals } from './terminalApprovals.ts'
 import { bashHook, powershellHook } from './terminalHooks.ts'
 import { risks, type Dialect } from './terminalPolicy.ts'
 
 const maxSessions = 8
 const maxReplay = 200_000
 const startupLimit = 45_000
+// The shell gives up on an answer after five seconds.
+const historyLimit = 3500
 const win = process.platform === 'win32'
 
 export interface Shell { file: string; dialect: Dialect; name: string }
@@ -38,27 +41,39 @@ export function findShell(): Shell {
 }
 
 // Blocked kinds of command, chosen in Settings and shared by every terminal.
-// A missing or damaged file blocks all of them.
+// A missing or damaged file blocks all of them and ignores chat history.
 class Permissions {
   private readonly file?: string
   allow: TerminalRisk[] = []
+  mode: TerminalMode = 'default'
   constructor(directory?: string) {
     if (!directory) return
     this.file = join(directory, 'terminal.json')
-    try { this.allow = this.read(JSON.parse(readFileSync(this.file, 'utf8')).allow) } catch { this.allow = [] }
+    try {
+      const saved = JSON.parse(readFileSync(this.file, 'utf8'))
+      const allow = this.read(saved.allow)
+      // Earlier versions saved no mode.
+      this.mode = this.readMode(saved.mode ?? 'default')
+      this.allow = allow
+    } catch { /* Keep everything blocked. */ }
   }
   private read(value: unknown) {
     if (!Array.isArray(value) || value.some(id => !terminalRisks.some(risk => risk.id === id)))
       throw new LocalTaskError('Choose terminal commands from the list.')
     return terminalRisks.map(risk => risk.id).filter(id => value.includes(id))
   }
-  change(value: unknown) {
-    const allow = this.read(value)
+  private readMode(value: unknown): TerminalMode {
+    if (value !== 'default' && value !== 'history') throw new LocalTaskError('Choose terminal rules from the list.')
+    return value
+  }
+  change(data: RecordData) {
+    const allow = data.allow === undefined ? this.allow : this.read(data.allow)
+    const mode = data.mode === undefined ? this.mode : this.readMode(data.mode)
     if (this.file) {
       const tmp = this.file + '.' + randomUUID() + '.tmp'
       try {
         mkdirSync(join(this.file, '..'), { recursive: true })
-        writeFileSync(tmp, JSON.stringify({ allow }), { mode: 0o600, flag: 'wx' })
+        writeFileSync(tmp, JSON.stringify({ allow, mode }), { mode: 0o600, flag: 'wx' })
         renameSync(tmp, this.file)
       } catch {
         try { unlinkSync(tmp) } catch { /* the temporary file may not exist */ }
@@ -66,6 +81,7 @@ class Permissions {
       }
     }
     this.allow = allow
+    this.mode = mode
   }
 }
 
@@ -98,18 +114,33 @@ export class Terminals {
   private readonly sessions = new Map<string, Session>()
   private readonly permissions: Permissions
   private readonly shell: () => Shell
+  private readonly approvals: Approvals
   private guard?: Promise<{ server: Server; port: number }>
   private closed = false
 
-  constructor(directory?: string, shell = findShell) {
+  constructor(directory?: string, shell = findShell, approvals = new Approvals()) {
     this.permissions = new Permissions(directory)
     this.shell = shell
+    this.approvals = approvals
   }
 
-  get settings(): TerminalSettings { return { allow: this.permissions.allow } }
+  get settings(): TerminalSettings { return { allow: this.permissions.allow, mode: this.permissions.mode } }
 
-  // The shell sends its key and the command, each ending in a zero byte. An
-  // empty answer allows the command. Anything else is the reason it is blocked.
+  private async answer(command: string, folder: string, dialect: Dialect) {
+    const reason = refusal(command, dialect, this.permissions.allow)
+    if (!reason || this.permissions.mode !== 'history') return reason
+    let timer: NodeJS.Timeout | undefined
+    const late = new Promise<boolean>(resolve => { timer = setTimeout(resolve, historyLimit, true) })
+    const waiting = await Promise.race([this.approvals.refresh().then(() => false, () => false), late])
+    clearTimeout(timer)
+    // The rules may have changed in the meantime.
+    if (this.permissions.mode === 'history' && this.approvals.has(command, dialect, folder)) return ''
+    return refusal(command, dialect, this.permissions.allow) &&
+      reason + (waiting ? ' Your chat history is still being read, so you can also try again in a moment.' : '')
+  }
+
+  // The shell sends its key, the command and the current folder, each ending in
+  // a zero byte. An empty answer allows the command. Anything else is the reason it is blocked.
   private listen() {
     return this.guard ??= (async () => {
       const server = createServer((socket: Socket) => {
@@ -119,7 +150,7 @@ export class Terminals {
         socket.on('data', chunk => {
           request += chunk
           if (request.length > 1_000_000) { socket.destroy(); return }
-          const [key, command, end] = request.split('\0')
+          const [key, command, folder, end] = request.split('\0')
           if (end === undefined) return
           const session = [...this.sessions.values()].find(item => item.key === key)
           if (!session) { socket.destroy(); return }
@@ -127,7 +158,7 @@ export class Terminals {
             session.ready = true
             clearTimeout(session.startup)
           }
-          socket.end(refusal(command, session.dialect, this.permissions.allow) + '\0')
+          void this.answer(command, folder, session.dialect).then(reason => socket.end(reason + '\0'), () => socket.destroy())
         })
       })
       server.listen(0, '127.0.0.1')
@@ -141,6 +172,8 @@ export class Terminals {
 
   async open(data: RecordData, privateDir: string): Promise<TerminalSession> {
     const path = projectRoot(data.path, privateDir)
+    // Start reading early, so the first check does not have to wait.
+    if (this.permissions.mode === 'history') void this.approvals.refresh().catch(() => {})
     const running = () => [...this.sessions.values()].find(session => session.path === path)
     const existing = running()
     if (existing) return { id: existing.id, shell: existing.shell }
@@ -260,8 +293,11 @@ export class Terminals {
     switch (data.action) {
       case 'settings': return this.settings
       case 'configure':
-        this.permissions.change(data.allow)
+        this.permissions.change(data)
         return this.settings
+      case 'approved':
+        await this.approvals.refresh()
+        return { commands: this.approvals.list }
       case 'open': return this.open(data, privateDir)
       case 'input': {
         const session = this.find(data.id)

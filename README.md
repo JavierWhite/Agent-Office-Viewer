@@ -88,6 +88,8 @@ Human review > Project > Terminal opens a real shell in the selected folder: Pow
 
 Commands that can cause lasting damage are blocked until you turn them on in **Settings > Terminal**. The groups are deleting folders and groups of files (such as `rm -rf`), discarding Git work, running as administrator, formatting drives, reconfiguring the computer and opening another shell. The office checks each command you type before the shell runs it. This prevents accidents and is not a security barrier. Scripts, programs and shell functions you start are not checked.
 
+**Rules** in the same place chooses between the default rules and **Auto-allow commands I approved in chats**. The second option also runs a blocked command when you approved exactly that command, in the same folder, in a Claude Code or Codex chat on this computer in the last 90 days. Settings lists every command it found. It counts a command only if the chat was set to ask you and the command then succeeded. Chats in automatic, accept-edits or bypass modes, Cowork sessions and commands sent to a reviewing agent do not count. Commands with variables, wildcards or pipes, and commands that open another shell, always follow the default rules. The chat logs do not record the approval click, so a command that your own allow rules, hooks or sandbox settings let through also counts.
+
 ## Public pixel edition
 
 Canvas sprites supply both the office and profile images. The character production registry starts empty. This copy omits production artwork, generated portraits, review plates, private generation tooling, 3D fitting-room pilots, music and custom fonts. The original dependency lock is preserved.

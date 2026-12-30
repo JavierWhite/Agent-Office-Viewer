@@ -8,6 +8,8 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { test, type TestContext } from 'node:test'
 import { createApi } from '../server/api.ts'
 import { Dispatch } from '../server/dispatch.ts'
+import { sourcePaths } from '../server/paths.ts'
+import { Approvals } from '../server/terminalApprovals.ts'
 import { Terminals, findShell, type Shell } from '../server/terminal.ts'
 import type { TerminalEvent, TerminalSession, TerminalSettings } from '../src/types/terminal.ts'
 
@@ -19,7 +21,8 @@ async function fixture(t: TestContext, shell?: () => Shell) {
   for (const dir of [path, home, join(path, 'build')]) mkdirSync(dir)
   const previous = process.env.HOME
   process.env.HOME = home
-  const terminals = new Terminals(privateDir, shell)
+  const paths = sourcePaths({}, home, 'linux')
+  const terminals = new Terminals(privateDir, shell, new Approvals(paths))
   const server = createServer((req, res) => {
     try { terminals.stream(new URL(req.url!, 'http://localhost').searchParams.get('id'), res) } catch { res.writeHead(409).end() }
   }).listen(0, '127.0.0.1')
@@ -79,7 +82,18 @@ async function fixture(t: TestContext, shell?: () => Shell) {
     }
     return { events, type, run, until, text: () => text }
   }
-  return { root, path, home, privateDir, act, connect, terminals }
+  // A Claude Code chat in which the user approved this command.
+  function approve(command: string) {
+    const dir = join(paths.claude, 'project')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'chat.jsonl'), [
+      { type: 'user', permissionMode: 'default', message: { content: 'Clean up' } },
+      { type: 'assistant', cwd: path, timestamp: new Date().toISOString(),
+        message: { content: [{ type: 'tool_use', id: 'one', name: shell ? 'PowerShell' : 'Bash', input: { command } }] } },
+      { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'one' }] } },
+    ].map(row => JSON.stringify(row) + '\n').join(''))
+  }
+  return { approve, root, path, home, privateDir, act, connect, terminals }
 }
 const allow = (...ids: string[]) => ({ action: 'configure', allow: ids })
 
@@ -130,6 +144,24 @@ test('bash is a real, stateful terminal that skips risky commands until they are
   await assert.rejects(act({ action: 'input', id, data: 'x' }), /has ended/)
 })
 
+test('commands approved in chats run in the same folder, only with that rule on', { skip: process.platform === 'win32' }, async t => {
+  const { path, act, connect, approve } = await fixture(t)
+  mkdirSync(join(path, 'sub', 'build'), { recursive: true })
+  approve('rm -rf build')
+  const { id } = await act<TerminalSession>({ action: 'open', path, cols: 200, rows: 30 })
+  const { run } = await connect(id)
+  assert.match(await run('rm -rf build'), /Blocked by Agent Office/)
+  await act({ action: 'configure', mode: 'history' })
+  const { commands } = await act<{ commands: { command: string }[] }>({ action: 'approved' })
+  assert.deepEqual(commands.map(item => item.command), ['rm -rf build'])
+  // The second one runs in another folder, although the line repeats the text.
+  assert.match(await run('rm -rf build; cd sub; rm -rf build; cd ..'), /Blocked by Agent Office/)
+  assert.equal(existsSync(join(path, 'build')), false)
+  assert.ok(existsSync(join(path, 'sub', 'build')))
+  await act({ action: 'configure', mode: 'default' })
+  assert.match(await run('rm -rf build'), /Blocked by Agent Office/)
+})
+
 test('loops and heavy output stay responsive', { skip: process.platform === 'win32' }, async t => {
   const { path, act, connect } = await fixture(t)
   const { id } = await act<TerminalSession>({ action: 'open', path })
@@ -152,7 +184,7 @@ test('a shell that skips the command check never accepts input', { skip: process
 
 const pwsh = (process.env.PATH ?? '').split(delimiter).map(dir => join(dir, process.platform === 'win32' ? 'pwsh.exe' : 'pwsh')).find(existsSync)
 test('PowerShell blocks risky lines and keeps its session', { skip: !pwsh && process.platform !== 'win32' }, async t => {
-  const { path, act, connect } = await fixture(t, () => process.platform === 'win32' ? findShell() :
+  const { path, act, connect, approve } = await fixture(t, () => process.platform === 'win32' ? findShell() :
     ({ file: pwsh!, dialect: 'powershell', name: 'PowerShell' }))
   const { id } = await act<TerminalSession>({ action: 'open', path, cols: 200, rows: 30 })
   const { run, events, type, until, text } = await connect(id)
@@ -171,6 +203,15 @@ test('PowerShell blocks risky lines and keeps its session', { skip: !pwsh && pro
     assert.ok(existsSync(join(path, 'build')), command)
   }
   assert.match(await run('"still $x"', marker), /still 40/)
+  approve('Remove-Item build -Recurse')
+  await act({ action: 'configure', mode: 'history' })
+  mkdirSync(join(path, 'sub', 'build'), { recursive: true })
+  assert.match(await run('cd sub; Remove-Item build -Recurse', marker), /Blocked by Agent Office/)
+  await run('Remove-Item build -Recurse', marker)
+  assert.equal(existsSync(join(path, 'build')), false)
+  await act({ action: 'configure', mode: 'default' })
+  mkdirSync(join(path, 'build'))
+  assert.match(await run('Remove-Item build -Recurse', marker), /Blocked by Agent Office/)
   await act(allow('delete'))
   await run('Remove-Item build -Recurse', marker)
   assert.equal(existsSync(join(path, 'build')), false)
@@ -180,14 +221,18 @@ test('PowerShell blocks risky lines and keeps its session', { skip: !pwsh && pro
 
 test('terminal options start blocked, persist and reject unknown values', async t => {
   const { privateDir, act } = await fixture(t)
-  assert.deepEqual(await act({ action: 'settings' }), { allow: [] })
-  assert.deepEqual(await act(allow('git', 'delete')), { allow: ['delete', 'git'] })
-  assert.deepEqual(new Terminals(privateDir).settings, { allow: ['delete', 'git'] })
+  assert.deepEqual(await act({ action: 'settings' }), { allow: [], mode: 'default' })
+  assert.deepEqual(await act(allow('git', 'delete')), { allow: ['delete', 'git'], mode: 'default' })
+  assert.deepEqual(await act({ action: 'configure', mode: 'history' }), { allow: ['delete', 'git'], mode: 'history' })
+  assert.deepEqual(new Terminals(privateDir).settings, { allow: ['delete', 'git'], mode: 'history' })
+  await assert.rejects(act({ action: 'configure', mode: 'everything' }), /from the list/)
   await assert.rejects(act(allow('everything')), /from the list/)
   await assert.rejects(act({ action: 'configure', allow: 'delete' }), /from the list/)
   assert.deepEqual(readdirSync(privateDir), ['terminal.json'])
-  writeFileSync(join(privateDir, 'terminal.json'), '{"allow":["delete","other"]}')
-  assert.deepEqual(new Terminals(privateDir).settings, { allow: [] })
+  writeFileSync(join(privateDir, 'terminal.json'), '{"allow":["delete"]}')
+  assert.deepEqual(new Terminals(privateDir).settings, { allow: ['delete'], mode: 'default' })
+  writeFileSync(join(privateDir, 'terminal.json'), '{"allow":["delete","other"],"mode":"history"}')
+  assert.deepEqual(new Terminals(privateDir).settings, { allow: [], mode: 'default' })
   assert.match(readFileSync(join(privateDir, 'terminal.json'), 'utf8'), /other/)
 })
 
@@ -211,5 +256,5 @@ test('the terminal API accepts only same-origin local requests and project folde
   for (const folder of ['.', home, undefined]) assert.equal((await post({ action: 'open', path: folder })).status, 409)
   assert.equal((await post({ action: 'input', id: 'x', data: 'ls\r' })).status, 409)
   const settings: TerminalSettings = await (await post({ action: 'settings' })).json()
-  assert.deepEqual(settings, { allow: [] })
+  assert.deepEqual(settings, { allow: [], mode: 'default' })
 })

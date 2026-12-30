@@ -27,7 +27,7 @@ const server = [
   'credits', 'dialogue', 'dispatch', 'feed', 'idleCleanup', 'officeMcp', 'officeSession', 'officeWindows', 'opencode',
   'paths', 'production', 'projectEdits', 'projectFiles', 'projectTests', 'projectWorkflow', 'publicText',
   'review', 'reviewFiles', 'reviewGit', 'roster', 'runner', 'services', 'session', 'setup', 'shutdown', 'snapshots',
-  'staffingVote', 'start', 'swarmFormat', 'swarmHandoff', 'systemReport', 'terminal', 'terminalHooks', 'terminalPolicy', 'usage', 'usageEvents', 'usageLogs', 'webModel',
+  'staffingVote', 'start', 'swarmFormat', 'swarmHandoff', 'systemReport', 'terminal', 'terminalApprovals', 'terminalHooks', 'terminalPolicy', 'usage', 'usageEvents', 'usageLogs', 'webModel',
 ]
 const types = ['agent', 'agentTools', 'atlas', 'feed', 'idleCleanup', 'production', 'projectWorkflow',
   'review', 'services', 'sessionOptions', 'systemReport', 'terminal', 'usage']

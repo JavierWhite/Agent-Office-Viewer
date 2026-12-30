@@ -27,7 +27,10 @@ export const terminalRisks = [
 ] as const
 
 export type TerminalRisk = (typeof terminalRisks)[number]['id']
-export interface TerminalSettings { allow: TerminalRisk[] }
+// "history" also allows a blocked command that the user approved in a chat.
+export type TerminalMode = 'default' | 'history'
+export interface TerminalSettings { allow: TerminalRisk[]; mode: TerminalMode }
+export interface ApprovedCommand { command: string; folder: string; source: 'Claude Code' | 'Codex'; at: number }
 export interface TerminalSession { id: string; shell: string }
 export type TerminalEvent =
   // The first event repeats recent output for a page that has just connected.
