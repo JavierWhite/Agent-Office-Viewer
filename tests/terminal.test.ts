@@ -10,7 +10,7 @@ import { createApi } from '../server/api.ts'
 import { Dispatch } from '../server/dispatch.ts'
 import { sourcePaths } from '../server/paths.ts'
 import { Approvals } from '../server/terminalApprovals.ts'
-import { Terminals, findShell, type Shell } from '../server/terminal.ts'
+import { Terminals, type Shell } from '../server/terminal.ts'
 import type { TerminalEvent, TerminalSession, TerminalSettings } from '../src/types/terminal.ts'
 
 async function fixture(t: TestContext, shell?: () => Shell) {
@@ -19,8 +19,10 @@ async function fixture(t: TestContext, shell?: () => Shell) {
   const privateDir = join(root, 'private')
   const home = join(root, 'home')
   for (const dir of [path, home, join(path, 'build')]) mkdirSync(dir)
-  const previous = process.env.HOME
-  process.env.HOME = home
+  // Windows finds the home folder and shell history through other variables.
+  const names = ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA']
+  const previous = names.map(name => [name, process.env[name]] as const)
+  for (const name of names) process.env[name] = home
   const paths = sourcePaths({}, home, 'linux')
   const terminals = new Terminals(privateDir, shell, new Approvals(paths))
   const server = createServer((req, res) => {
@@ -29,14 +31,19 @@ async function fixture(t: TestContext, shell?: () => Shell) {
   await once(server, 'listening')
   const address = server.address()
   assert.ok(address && typeof address === 'object')
+  // Everything using the folder must end before Windows can delete it.
+  const closing: (() => void)[] = []
   t.after(async () => {
+    for (const close of closing) close()
     terminals.close()
     server.closeAllConnections()
     server.close()
-    if (previous === undefined) delete process.env.HOME
-    else process.env.HOME = previous
+    for (const [name, value] of previous) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
     await wait(100)
-    rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+    rmSync(root, { recursive: true, force: true, maxRetries: 15, retryDelay: 100 })
   })
   const { port } = address
   const act = <T,>(data: Record<string, unknown>) => terminals.act(data, privateDir) as Promise<T>
@@ -93,11 +100,12 @@ async function fixture(t: TestContext, shell?: () => Shell) {
       { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'one' }] } },
     ].map(row => JSON.stringify(row) + '\n').join(''))
   }
-  return { approve, root, path, home, privateDir, act, connect, terminals }
+  return { approve, path, home, privateDir, act, connect, closing }
 }
+const win = process.platform === 'win32'
 const allow = (...ids: string[]) => ({ action: 'configure', allow: ids })
 
-test('bash is a real, stateful terminal that skips risky commands until they are allowed', { skip: process.platform === 'win32' }, async t => {
+test('bash is a real, stateful terminal that skips risky commands until they are allowed', { skip: win }, async t => {
   const { path, home, act, connect } = await fixture(t)
   writeFileSync(join(home, '.bashrc'), [
     "alias wipe='rm -rf build'", 'tool() { mkdir -p made && rm -rf made && echo tool-ok; }', "trap 'traced=$((traced+1))' DEBUG",
@@ -144,7 +152,7 @@ test('bash is a real, stateful terminal that skips risky commands until they are
   await assert.rejects(act({ action: 'input', id, data: 'x' }), /has ended/)
 })
 
-test('commands approved in chats run in the same folder, only with that rule on', { skip: process.platform === 'win32' }, async t => {
+test('commands approved in chats run in the same folder, only with that rule on', { skip: win }, async t => {
   const { path, act, connect, approve } = await fixture(t)
   mkdirSync(join(path, 'sub', 'build'), { recursive: true })
   approve('rm -rf build')
@@ -162,7 +170,7 @@ test('commands approved in chats run in the same folder, only with that rule on'
   assert.match(await run('rm -rf build'), /Blocked by Agent Office/)
 })
 
-test('loops and heavy output stay responsive', { skip: process.platform === 'win32' }, async t => {
+test('loops and heavy output stay responsive', { skip: win }, async t => {
   const { path, act, connect } = await fixture(t)
   const { id } = await act<TerminalSession>({ action: 'open', path })
   const { run } = await connect(id)
@@ -172,7 +180,7 @@ test('loops and heavy output stay responsive', { skip: process.platform === 'win
   assert.ok(Date.now() - start < 15_000)
 })
 
-test('a shell that skips the command check never accepts input', { skip: process.platform === 'win32' }, async t => {
+test('a shell that skips the command check never accepts input', { skip: win }, async t => {
   const { path, home, act, connect } = await fixture(t)
   writeFileSync(join(home, '.bashrc'), 'sleep 0.5\nexec sleep 0.5\n')
   const { id } = await act<TerminalSession>({ action: 'open', path })
@@ -182,10 +190,12 @@ test('a shell that skips the command check never accepts input', { skip: process
   assert.ok(existsSync(join(path, 'build')))
 })
 
-const pwsh = (process.env.PATH ?? '').split(delimiter).map(dir => join(dir, process.platform === 'win32' ? 'pwsh.exe' : 'pwsh')).find(existsSync)
-test('PowerShell blocks risky lines and keeps its session', { skip: !pwsh && process.platform !== 'win32' }, async t => {
-  const { path, act, connect, approve } = await fixture(t, () => process.platform === 'win32' ? findShell() :
-    ({ file: pwsh!, dialect: 'powershell', name: 'PowerShell' }))
+const powershells = [
+  ['PowerShell 7', (process.env.PATH ?? '').split(delimiter).map(dir => join(dir, win ? 'pwsh.exe' : 'pwsh')).find(existsSync)],
+  ['Windows PowerShell', win && join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe')],
+] as const
+for (const [name, file] of powershells) test(name + ' blocks risky lines and keeps its session', { skip: !file }, async t => {
+  const { path, act, connect, approve } = await fixture(t, () => ({ file: String(file), dialect: 'powershell', name }))
   const { id } = await act<TerminalSession>({ action: 'open', path, cols: 200, rows: 30 })
   const { run, events, type, until, text } = await connect(id)
   // Answer the cursor position request a real terminal would answer.
@@ -195,7 +205,8 @@ test('PowerShell blocks risky lines and keeps its session', { skip: !pwsh && pro
     for (; answered < asked; answered++) void type('\x1b[1;1R').catch(() => {})
   }, 20)
   t.after(() => clearInterval(answer))
-  await until(() => text().includes('> '))
+  // Windows may move the cursor instead of printing the space after the prompt.
+  await until(() => /PS [^\r\n]*>/.test(text()))
   const marker = (n: number) => 'echo "done-$(' + n + '+0)-"'
   assert.match(await run('$x = 40; "sum $($x + 2)"', marker), /sum 42/)
   for (const command of ['Remove-Item build -Recurse', 'ri build -r', '"$(Remove-Item build -Recurse)"', 'if ($true) { Remove-Item -Recurse build }']) {
@@ -237,11 +248,11 @@ test('terminal options start blocked, persist and reject unknown values', async 
 })
 
 test('the terminal API accepts only same-origin local requests and project folders', async t => {
-  const { path, home } = await fixture(t)
+  const { path, home, closing } = await fixture(t)
   const api = createApi(() => new Dispatch(), async () => undefined)
   const server = createServer((req, res) => void api(req, res, () => res.writeHead(404).end())).listen(0, '127.0.0.1')
   await once(server, 'listening')
-  t.after(() => { api.close(); server.closeAllConnections(); server.close() })
+  closing.push(() => { api.close(); server.closeAllConnections(); server.close() })
   const address = server.address()
   assert.ok(address && typeof address === 'object')
   const origin = 'http://127.0.0.1:' + address.port
