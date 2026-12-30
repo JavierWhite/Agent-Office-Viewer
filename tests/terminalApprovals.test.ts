@@ -23,7 +23,7 @@ function fixture(t: TestContext) {
     return path
   }
   return {
-    project, approvals: new Approvals(paths), write,
+    windows: new Approvals(paths, 'win32'), project, approvals: new Approvals(paths), write,
     claude: (name: string, rows: unknown[]) => write(join(paths.claude, 'p', name + '.jsonl'), rows),
     codex: (name: string, rows: unknown[]) => write(join(paths.codex, '2026', '12', '01', name + '.jsonl'), rows),
   }
@@ -121,4 +121,24 @@ test('lines whose meaning can change are never treated as an approved command', 
     assert.deepEqual(plainCommands(text, 'bash'), [], text)
   assert.deepEqual(plainCommands('npm ci && rm -rf dist 2>&1', 'bash'),
     [{ words: ['npm', 'ci'], risks: [] }, { words: ['rm', '-rf', 'dist'], risks: ['delete'] }])
+})
+
+test('on Windows, chats match the same folder in the Linux terminal', async t => {
+  const { windows, claude, codex } = fixture(t)
+  claude('windows', [prompt('default'),
+    ...bash('rm -rf build', 'C:\\Projects\\App'), ...bash('cd sub && rm -rf nested', 'C:\\Projects\\App'), ...bash('cd /d/Other && rm -rf moved', 'C:\\Projects'),
+    ...bash('rm -rf /tmp/cache', 'C:\\Projects\\App'), ...bash('git clean -fd', 'C:\\home\\me'), ...bash('rm -rf root', 'D:\\')])
+  codex('linux', [turn('/home/me/App'), ...exec({ cmd: 'rm -rf dist' }), ...exec({ cmd: 'rm -rf deep', workdir: 'sub' }),
+    turn('/mnt/c/Linux'), ...exec({ cmd: 'rm -rf /tmp/linux' })])
+  await windows.refresh()
+  assert.equal(windows.list.length, 9)
+  const has = (text: string, folder: string) => windows.has(text, 'bash', folder)
+  for (const [text, folder] of [['rm -rf build', '/mnt/c/Projects/App'], ['rm -rf build', 'c:\\projects\\app'], ['rm -rf nested', '/mnt/c/Projects/App/sub'],
+    ['rm -rf moved', '/mnt/d/Other'], ['rm -rf root', '/mnt/d'], ['rm -rf dist', '/home/me/App'], ['rm -rf deep', '/home/me/App/sub'],
+    ['rm -rf /tmp/cache', 'C:\\Projects\\App'], ['rm -rf /tmp/linux', '/mnt/c/Linux']])
+    assert.ok(has(text, folder), text + ' in ' + folder)
+  // A Linux folder is not a Windows folder with the same name, and /tmp is another place there.
+  for (const [text, folder] of [['git clean -fd', '/home/me'], ['rm -rf dist', 'C:\\home\\me\\App'], ['rm -rf dist', '/home/me/app'],
+    ['rm -rf /tmp/cache', '/mnt/c/Projects/App'], ['rm -rf /tmp/linux', 'C:\\Linux'], ['rm -rf moved', '/d/Other'], ['rm -rf build', '/mnt/c/Projects']])
+    assert.equal(has(text, folder), false, text + ' in ' + folder)
 })

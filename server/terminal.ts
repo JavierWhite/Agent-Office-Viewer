@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { once } from 'node:events'
@@ -22,18 +23,49 @@ const startupLimit = 45_000
 const historyLimit = 3500
 const win = process.platform === 'win32'
 
-export interface Shell { file: string; dialect: Dialect; name: string }
+export interface Shell { file: string; args?: string[]; env?: Record<string, string>; dialect: Dialect; name: string }
 
 function onPath(name: string) {
   return (process.env.PATH ?? '').split(delimiter).filter(dir => isAbsolute(dir))
     .map(dir => join(dir, name)).find(file => existsSync(file))
 }
 
-export function findShell(): Shell {
+// Pick the default Linux distribution from `wsl --list --verbose`. Docker's
+// own distributions have no shell for people.
+export function defaultDistribution(list: string) {
+  const found = list.split(/\r?\n/).slice(1).map(line => /^\s*(\*?)\s*(\S.*?)\s{2,}/.exec(line))
+    .filter(match => match && !/^docker-desktop/i.test(match[2]))
+  return (found.find(match => match![1]) ?? found[0])?.[2]
+}
+
+async function findLinux(): Promise<Shell | undefined> {
+  const file = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'wsl.exe')
+  const list = await new Promise<string>(resolve => execFile(file, ['--list', '--verbose'], {
+    env: { ...process.env, WSL_UTF8: '1' }, timeout: 10_000, windowsHide: true,
+  }, (error, output) => resolve(error ? '' : output)))
+  const name = defaultDistribution(list)
+  if (!name) return
+  return {
+    file, dialect: 'bash', name,
+    // The login shell sets the usual PATH. An empty IFS keeps the path in one piece.
+    args: ['--distribution', name, '--exec', 'bash', '-lc', 'IFS=; exec bash --rcfile $AGENT_OFFICE_HOOK -i'],
+    env: {
+      // Linux may have a network of its own, so the hook can also ask through this program.
+      AGENT_OFFICE_RELAY: process.execPath,
+      // WSL passes on only the variables named here. /p translates a path.
+      WSLENV: [process.env.WSLENV, 'AGENT_OFFICE_HOOK/p', 'AGENT_OFFICE_RELAY/p', 'AGENT_OFFICE_GUARD', 'TERM', 'COLORTERM', 'TERM_PROGRAM']
+        .filter(Boolean).join(':'),
+    },
+  }
+}
+
+export async function findShell(): Promise<Shell> {
   if (win) {
+    const linux = await findLinux()
+    if (linux) return linux
     const file = onPath('pwsh.exe') ??
       join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-    return { file, dialect: 'powershell', name: 'PowerShell' }
+    return { file, dialect: 'powershell', name: 'PowerShell (Linux is not installed)' }
   }
   const file = ['/bin/bash', '/usr/bin/bash'].find(path => existsSync(path)) ?? onPath('bash')
   if (!file) throw new LocalTaskError('The terminal needs bash. Install it and try again.')
@@ -113,12 +145,12 @@ const dimension = (value: unknown, low: number, high: number, fallback: number) 
 export class Terminals {
   private readonly sessions = new Map<string, Session>()
   private readonly permissions: Permissions
-  private readonly shell: () => Shell
+  private readonly shell: () => Shell | Promise<Shell>
   private readonly approvals: Approvals
   private guard?: Promise<{ server: Server; port: number }>
   private closed = false
 
-  constructor(directory?: string, shell = findShell, approvals = new Approvals()) {
+  constructor(directory?: string, shell: () => Shell | Promise<Shell> = findShell, approvals = new Approvals()) {
     this.permissions = new Permissions(directory)
     this.shell = shell
     this.approvals = approvals
@@ -177,7 +209,7 @@ export class Terminals {
     const running = () => [...this.sessions.values()].find(session => session.path === path)
     const existing = running()
     if (existing) return { id: existing.id, shell: existing.shell }
-    const { file, dialect, name } = this.shell()
+    const { file, args, env, dialect, name } = await this.shell()
     let spawn: typeof import('@lydell/node-pty').spawn
     let port: number
     try {
@@ -204,15 +236,15 @@ export class Terminals {
     try {
       mkdirSync(scratch, { recursive: true })
       writeFileSync(script, hook, { mode: 0o600, flag: 'wx' })
-      pty = spawn(file, dialect === 'bash' ? ['--rcfile', script, '-i'] : [
+      pty = spawn(file, args ?? (dialect === 'bash' ? ['--rcfile', script, '-i'] : [
         '-NoLogo', '-NoExit', '-Command',
         '. ([scriptblock]::Create([IO.File]::ReadAllText($env:AGENT_OFFICE_HOOK)))',
-      ], {
+      ]), {
         name: 'xterm-256color', cwd: path,
         cols: dimension(data.cols, 20, 500, 100), rows: dimension(data.rows, 5, 200, 28),
         env: {
           ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'Agent-Office',
-          AGENT_OFFICE_HOOK: script, AGENT_OFFICE_GUARD: port + ' ' + key,
+          AGENT_OFFICE_HOOK: script, AGENT_OFFICE_GUARD: port + ' ' + key, ...env,
         },
       })
     } catch {

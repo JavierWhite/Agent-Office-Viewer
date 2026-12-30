@@ -10,7 +10,7 @@ import { createApi } from '../server/api.ts'
 import { Dispatch } from '../server/dispatch.ts'
 import { sourcePaths } from '../server/paths.ts'
 import { Approvals } from '../server/terminalApprovals.ts'
-import { Terminals, type Shell } from '../server/terminal.ts'
+import { defaultDistribution, findShell, Terminals, type Shell } from '../server/terminal.ts'
 import type { TerminalEvent, TerminalSession, TerminalSettings } from '../src/types/terminal.ts'
 
 async function fixture(t: TestContext, shell?: () => Shell) {
@@ -90,13 +90,13 @@ async function fixture(t: TestContext, shell?: () => Shell) {
     return { events, type, run, until, text: () => text }
   }
   // A Claude Code chat in which the user approved this command.
-  function approve(command: string) {
+  function approve(command: string, name = 'Bash') {
     const dir = join(paths.claude, 'project')
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'chat.jsonl'), [
       { type: 'user', permissionMode: 'default', message: { content: 'Clean up' } },
       { type: 'assistant', cwd: path, timestamp: new Date().toISOString(),
-        message: { content: [{ type: 'tool_use', id: 'one', name: shell ? 'PowerShell' : 'Bash', input: { command } }] } },
+        message: { content: [{ type: 'tool_use', id: 'one', name, input: { command } }] } },
       { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'one' }] } },
     ].map(row => JSON.stringify(row) + '\n').join(''))
   }
@@ -190,6 +190,75 @@ test('a shell that skips the command check never accepts input', { skip: win }, 
   assert.ok(existsSync(join(path, 'build')))
 })
 
+test('the default Linux distribution is found and Docker is ignored', () => {
+  const list = (...rows: string[]) => ['  NAME              STATE           VERSION', ...rows, ''].join('\r\n')
+  assert.equal(defaultDistribution(list('  Debian            Stopped         2', '* Ubuntu-24.04      Running         2')), 'Ubuntu-24.04')
+  assert.equal(defaultDistribution(list('* docker-desktop    Running         2', '  My Linux          Stopped         2')), 'My Linux')
+  assert.equal(defaultDistribution(list('* docker-desktop    Running         2')), undefined)
+  assert.equal(defaultDistribution(''), undefined)
+})
+
+test('bash asks through Node.js when its own network cannot reach the office', { skip: win }, async t => {
+  const start = (relay: string) => () => ({
+    file: '/bin/bash', dialect: 'bash' as const, name: 'bash', env: { RELAY_NODE: process.execPath },
+    // Port 1 refuses the direct request. The relay gets the real one.
+    args: ['-c', relay + ' export RELAY_PORT=${AGENT_OFFICE_GUARD% *}; AGENT_OFFICE_GUARD="1 ${AGENT_OFFICE_GUARD#* }"; ' +
+      'exec bash --rcfile "$AGENT_OFFICE_HOOK" -i'],
+  })
+  const { path, act, connect, approve } = await fixture(t, start('export AGENT_OFFICE_RELAY="$HOME/my relay"; ' +
+    'printf \'#!/bin/sh\\n[ "$3" = 1 ] && exec "$RELAY_NODE" "$1" "$2" "$RELAY_PORT"\\n\' > "$AGENT_OFFICE_RELAY"; chmod +x "$AGENT_OFFICE_RELAY";'))
+  const { id } = await act<TerminalSession>({ action: 'open', path, cols: 200 })
+  const { run } = await connect(id)
+  assert.match(await run('echo "relay=[$AGENT_OFFICE_RELAY]" | tr a-z A-Z'), /RELAY=\[\]/)
+  assert.match(await run('rm -rf build'), /Blocked by Agent Office.*"Delete folders and groups of files"/)
+  assert.ok(existsSync(join(path, 'build')))
+  // The relay passes on the folder too.
+  approve('rm -rf build')
+  await act({ action: 'configure', mode: 'history' })
+  mkdirSync(join(path, 'sub', 'build'), { recursive: true })
+  await run('rm -rf build; cd sub; rm -rf build; cd ..')
+  assert.equal(existsSync(join(path, 'build')), false)
+  assert.ok(existsSync(join(path, 'sub', 'build')))
+  await act({ action: 'configure', mode: 'default', allow: ['delete'] })
+  await run('rm -rf sub')
+  assert.equal(existsSync(join(path, 'sub')), false)
+})
+
+const linux = win ? await findShell() : undefined
+test('Windows opens a Linux terminal that skips risky commands', { skip: linux?.dialect !== 'bash' }, async t => {
+  const { path, act, connect, approve } = await fixture(t)
+  const { id, shell } = await act<TerminalSession>({ action: 'open', path, cols: 200, rows: 30 })
+  assert.equal(shell, linux!.name)
+  const { run, type, until, events } = await connect(id)
+  // Keep test commands out of the real shell history.
+  await run('unset HISTFILE')
+  assert.match(await run('uname -s; pwd; test -t 0 && tty'), /Linux[\s\S]*\/project[\s\S]*\/dev\//)
+  assert.match(await run('X=kept; mkdir -p some/dir && cd $_ && basename "$PWD"; cd ../..; echo "$X" | tr a-z A-Z'), /[\r\n]dir\r[\s\S]*KEPT/)
+  await run("alias wipe='rm -rf build'")
+  for (const command of ['rm -rf build', 'wipe', "bash -c 'rm -rf build'", 'cmd.exe /c rd /s /q build', "powershell.exe -c 'ri build -r'"]) {
+    assert.match(await run(command), /Blocked by Agent Office.*"Delete folders and groups of files"/, command)
+    assert.ok(existsSync(join(path, 'build')), command)
+  }
+  // The chat names a Windows folder and the terminal its Linux path.
+  approve('rm -rf build')
+  await act({ action: 'configure', mode: 'history' })
+  await run('rm -rf build')
+  assert.equal(existsSync(join(path, 'build')), false)
+  await act({ action: 'configure', mode: 'default' })
+  mkdirSync(join(path, 'build'))
+  await type('sleep 100\r')
+  await wait(500)
+  await type('\x03')
+  await act({ action: 'resize', id, cols: 91, rows: 27 })
+  await wait(500)
+  assert.match(await run('stty size'), /27 91/)
+  await act(allow('delete'))
+  await run('rm -rf build')
+  assert.equal(existsSync(join(path, 'build')), false)
+  await type('exit 3\r')
+  await until(() => events.some(event => 'exit' in event && event.exit === 3))
+})
+
 const powershells = [
   ['PowerShell 7', (process.env.PATH ?? '').split(delimiter).map(dir => join(dir, win ? 'pwsh.exe' : 'pwsh')).find(existsSync)],
   ['Windows PowerShell', win && join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe')],
@@ -214,7 +283,7 @@ for (const [name, file] of powershells) test(name + ' blocks risky lines and kee
     assert.ok(existsSync(join(path, 'build')), command)
   }
   assert.match(await run('"still $x"', marker), /still 40/)
-  approve('Remove-Item build -Recurse')
+  approve('Remove-Item build -Recurse', 'PowerShell')
   await act({ action: 'configure', mode: 'history' })
   mkdirSync(join(path, 'sub', 'build'), { recursive: true })
   assert.match(await run('cd sub; Remove-Item build -Recurse', marker), /Blocked by Agent Office/)

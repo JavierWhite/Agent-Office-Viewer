@@ -122,6 +122,10 @@ const publicLicense = new Set([
 const reviewedCommits = new Map([
   ['3a17e67e36d36eca22a106f63c6751657d8f414b8a218a14ed73837426eeb232', 'founding commit'],
   ['22a7419b9adf56f46c2fe7925b0af313c335140eb0460f051d3c7ab266873776', 'PR #1 merge (3376677)'],
+  ['45282c741c3ebbde8930f13bc6d7306023226afe37d624093d4abefe4c4ef68e', 'PR #2 merge (1256bf0)'],
+  ['97d719a5186c1ac3aaaeafd3754c87a6ccc4a804130172e192e5ee3f832c9505', 'PR #3 merge (a7f1063)'],
+  ['8da4c5d091669d0e34e4b29b2464caf4793cf60496e6dbc80477e8e8587f7c97', 'PR #4 merge (09b12a0)'],
+  ['9f7ce0206c3aef5db35dfdc39af4e79272b2209bc4520c55576f1785fadacec8', 'PR #5 merge (51a53f1)'],
 ])
 
 // Owner-approved public service addresses, exact and only in commit or tag

@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join, posix, win32 } from 'node:path'
 import type { ApprovedCommand } from '../src/types/terminal.ts'
 import { sourcePaths } from './paths.ts'
 import { claudeTime, object, parse, type RecordData } from './session.ts'
@@ -10,13 +10,13 @@ import { contents } from './usageLogs.ts'
 // Finds risky commands the user approved in Claude Code and Codex chats on this
 // computer. The logs do not record the click itself, so a command counts only
 // when the chat was set to ask the user, and the command then ran successfully.
-const win = process.platform === 'win32'
 const maxAge = 90 * 86_400_000
 const maxLine = 512 * 1024
 
 type Source = ApprovedCommand['source']
 interface Approval extends ApprovedCommand { key: string }
 interface Log {
+  win: boolean
   offset: number
   mtime: number
   asks: 'all' | 'escalated' | false
@@ -25,26 +25,34 @@ interface Log {
   approved: Approval[]
 }
 
-function location(folder: string) {
-  let path = win ? folder.replace(/^\/([a-z])(?=\/|$)/i, '$1:/') : folder
-  path = resolve(path)
+// On Windows, chats use Windows paths, but the terminal and agents that run in
+// Linux (WSL) use Linux paths, where drives are under /mnt.
+const resolve = (folder: string, target: string, win: boolean) =>
+  (win && !folder.startsWith('/') ? win32 : posix).resolve(folder, target)
+function location(folder: string, win: boolean) {
+  const drive = win && /^\/mnt\/([a-z])(\/.*)?$/.exec(folder)
+  if (win && !drive && folder.startsWith('/')) return folder
+  let path = drive ? win32.resolve(drive[1] + ':' + (drive[2] ?? '/')) : resolve(folder, '', win)
   try { path = realpathSync.native(path) } catch { /* The folder may be gone. */ }
   return win ? path.toLowerCase() : path
 }
-const identity = (words: string[], folder: string) => JSON.stringify([location(folder), ...words])
+// The same absolute path names different places in Windows and in Linux.
+const identity = (words: string[], folder: string, win: boolean) => JSON.stringify([location(folder, win),
+  words.some(word => /(?:^|=)[\\/]/.test(word)) && folder.startsWith('/'), ...words])
 const usable = (item: ReturnType<typeof plainCommands>[number]) => item.risks.length > 0 && !item.risks.includes('shell')
 
-function approvals(text: unknown, folder: unknown, dialect: Dialect, source: Source, at: number): Approval[] {
+function approvals(text: unknown, folder: unknown, dialect: Dialect, source: Source, at: number, win: boolean): Approval[] {
   if (typeof text !== 'string' || typeof folder !== 'string' || !folder || !Number.isFinite(at)) return []
   // Agents often start with a move to the folder they work in.
   const move = /^\s*cd\s+(?:"([^"$`\\~]+)"|'([^'~]+)'|([^\s"'$`\\~;&|<>(){}*?[\]-][^\s"'$`\\;&|<>(){}*?[\]]*))\s*&&/.exec(text)
   if (move) {
     const target = move[1] ?? move[2] ?? move[3]
-    folder = resolve(folder, win ? target.replace(/^\/([a-z])(?=\/|$)/i, '$1:/') : target)
+    // Git Bash writes C:\ as /c/.
+    folder = resolve(folder, win && !folder.startsWith('/') ? target.replace(/^\/([a-z])(?=\/|$)/i, '$1:/') : target, win)
     text = text.slice(move[0].length)
   }
   return plainCommands(text as string, dialect).filter(usable).map(({ words }) => ({
-    key: identity(words, folder as string), command: words.map(word => /^[^\s"']+$/.test(word) ? word : JSON.stringify(word)).join(' '),
+    key: identity(words, folder as string, win), command: words.map(word => /^[^\s"']+$/.test(word) ? word : JSON.stringify(word)).join(' '),
     folder: folder as string, source, at,
   }))
 }
@@ -59,7 +67,7 @@ function claude(log: Log, entry: RecordData) {
     if (entry.type === 'assistant' && part.type === 'tool_use' && log.asks) {
       const dialect = part.name === 'Bash' ? 'bash' : part.name === 'PowerShell' ? 'powershell' : undefined
       if (!dialect || typeof part.id !== 'string') continue
-      const found = approvals(object(part.input).command, entry.cwd, dialect, 'Claude Code', claudeTime(entry))
+      const found = approvals(object(part.input).command, entry.cwd, dialect, 'Claude Code', claudeTime(entry), log.win)
       if (found.length) log.pending.set(part.id, found)
     } else if (entry.type === 'user' && part.type === 'tool_result') settle(log, part.tool_use_id, part.is_error !== true)
   }
@@ -96,20 +104,20 @@ function codex(log: Log, entry: RecordData) {
     const value = input.cmd ?? input.command
     // Older versions pass the shell and its options in front of the command.
     const list = Array.isArray(value) && value.length === 3 && /^-(?:l?c|command)$/i.test(String(value[1])) ? value : undefined
-    const shell = String(list?.[0] ?? input.shell ?? (win ? 'powershell' : 'bash'))
+    const shell = String(list?.[0] ?? input.shell ?? (log.win && !log.cwd.startsWith('/') ? 'powershell' : 'bash'))
     const dialect = /(?:pwsh|powershell)(?:\.exe)?$/i.test(shell) ? 'powershell' : /(?:ba|z|\b)sh(?:\.exe)?$/i.test(shell) ? 'bash' : undefined
     if (!dialect || !log.cwd) return
-    const folder = typeof input.workdir === 'string' ? resolve(log.cwd, input.workdir) : log.cwd
-    const found = approvals(list ? list[2] : value, folder, dialect, 'Codex', claudeTime(entry))
+    const folder = typeof input.workdir === 'string' ? resolve(log.cwd, input.workdir, log.win) : log.cwd
+    const found = approvals(list ? list[2] : value, folder, dialect, 'Codex', claudeTime(entry), log.win)
     if (found.length) log.pending.set(data.call_id, found)
   }
 }
 
-async function update(path: string, source: Source, old: Log | undefined, size: number, mtime: number) {
+async function update(path: string, source: Source, old: Log | undefined, size: number, mtime: number, win: boolean) {
   if (old?.offset === size && old.mtime === mtime) return old
   const packed = path.endsWith('.zst')
   const log: Log = old && !packed && old.offset < size ? old
-    : { offset: 0, mtime: 0, asks: false, cwd: '', pending: new Map(), approved: [] }
+    : { win, offset: 0, mtime: 0, asks: false, cwd: '', pending: new Map(), approved: [] }
   let tail = Buffer.alloc(0)
   let skipping = false
   let pos = log.offset
@@ -140,7 +148,11 @@ export class Approvals {
   private found = new Map<string, Approval>()
   private reading?: Promise<void>
   private readonly paths: Pick<ReturnType<typeof sourcePaths>, 'claude' | 'codex' | 'codexArchive'>
-  constructor(paths = sourcePaths()) { this.paths = paths }
+  private readonly win: boolean
+  constructor(paths = sourcePaths(), platform = process.platform) {
+    this.paths = paths
+    this.win = platform === 'win32'
+  }
 
   // Share one pass between callers. Later passes read only what was added.
   refresh() {
@@ -159,7 +171,7 @@ export class Approvals {
         if (!entry.isFile() || (!packed && !entry.name.endsWith('.jsonl'))) continue
         try {
           const { size, mtimeMs } = await stat(path)
-          if (mtimeMs >= since) logs.set(path, await update(path, source, this.logs.get(path), size, mtimeMs))
+          if (mtimeMs >= since) logs.set(path, await update(path, source, this.logs.get(path), size, mtimeMs, this.win))
         } catch { /* An unreadable chat approves nothing. */ }
       }
     }
@@ -176,7 +188,7 @@ export class Approvals {
   has(text: string, dialect: Dialect, folder: string) {
     const commands = plainCommands(text, dialect)
     // An earlier command on the same line could change the folder.
-    return !!folder && commands.length === 1 && usable(commands[0]) && this.found.has(identity(commands[0].words, folder))
+    return !!folder && commands.length === 1 && usable(commands[0]) && this.found.has(identity(commands[0].words, folder, this.win))
   }
   get list(): ApprovedCommand[] {
     return [...this.found.values()].map(({ command, folder, source, at }) => ({ command, folder, source, at }))
