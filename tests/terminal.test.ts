@@ -8,7 +8,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { test, type TestContext } from 'node:test'
 import { createApi } from '../server/api.ts'
 import { Dispatch } from '../server/dispatch.ts'
-import { Terminals, type Shell } from '../server/terminal.ts'
+import { defaultDistribution, findShell, Terminals, type Shell } from '../server/terminal.ts'
 import type { TerminalEvent, TerminalSession, TerminalSettings } from '../src/types/terminal.ts'
 
 async function fixture(t: TestContext, shell?: () => Shell) {
@@ -156,6 +156,61 @@ test('a shell that skips the command check never accepts input', { skip: win }, 
   const { events, until } = await connect(id)
   await until(() => events.some(event => 'exit' in event && /before its command check loaded/.test(event.reason ?? '')))
   assert.ok(existsSync(join(path, 'build')))
+})
+
+test('the default Linux distribution is found and Docker is ignored', () => {
+  const list = (...rows: string[]) => ['  NAME              STATE           VERSION', ...rows, ''].join('\r\n')
+  assert.equal(defaultDistribution(list('  Debian            Stopped         2', '* Ubuntu-24.04      Running         2')), 'Ubuntu-24.04')
+  assert.equal(defaultDistribution(list('* docker-desktop    Running         2', '  My Linux          Stopped         2')), 'My Linux')
+  assert.equal(defaultDistribution(list('* docker-desktop    Running         2')), undefined)
+  assert.equal(defaultDistribution(''), undefined)
+})
+
+test('bash asks through Node.js when its own network cannot reach the office', { skip: win }, async t => {
+  const start = (relay: string) => () => ({
+    file: '/bin/bash', dialect: 'bash' as const, name: 'bash', env: { RELAY_NODE: process.execPath },
+    // Port 1 refuses the direct request. The relay gets the real one.
+    args: ['-c', relay + ' export RELAY_PORT=${AGENT_OFFICE_GUARD% *}; AGENT_OFFICE_GUARD="1 ${AGENT_OFFICE_GUARD#* }"; ' +
+      'exec bash --rcfile "$AGENT_OFFICE_HOOK" -i'],
+  })
+  const { path, act, connect } = await fixture(t, start('export AGENT_OFFICE_RELAY="$HOME/my relay"; ' +
+    'printf \'#!/bin/sh\\n[ "$3" = 1 ] && exec "$RELAY_NODE" "$1" "$2" "$RELAY_PORT"\\n\' > "$AGENT_OFFICE_RELAY"; chmod +x "$AGENT_OFFICE_RELAY";'))
+  const { id } = await act<TerminalSession>({ action: 'open', path, cols: 200 })
+  const { run } = await connect(id)
+  assert.match(await run('echo "relay=[$AGENT_OFFICE_RELAY]" | tr a-z A-Z'), /RELAY=\[\]/)
+  assert.match(await run('rm -rf build'), /Blocked by Agent Office.*"Delete folders and groups of files"/)
+  assert.ok(existsSync(join(path, 'build')))
+  await act(allow('delete'))
+  await run('rm -rf build')
+  assert.equal(existsSync(join(path, 'build')), false)
+})
+
+const linux = win ? await findShell() : undefined
+test('Windows opens a Linux terminal that skips risky commands', { skip: linux?.dialect !== 'bash' }, async t => {
+  const { path, act, connect } = await fixture(t)
+  const { id, shell } = await act<TerminalSession>({ action: 'open', path, cols: 200, rows: 30 })
+  assert.equal(shell, linux!.name)
+  const { run, type, until, events } = await connect(id)
+  // Keep test commands out of the real shell history.
+  await run('unset HISTFILE')
+  assert.match(await run('uname -s; pwd; test -t 0 && tty'), /Linux[\s\S]*\/project[\s\S]*\/dev\//)
+  assert.match(await run('X=kept; mkdir -p some/dir && cd $_ && basename "$PWD"; cd ../..; echo "$X" | tr a-z A-Z'), /[\r\n]dir\r[\s\S]*KEPT/)
+  await run("alias wipe='rm -rf build'")
+  for (const command of ['rm -rf build', 'wipe', "bash -c 'rm -rf build'", 'cmd.exe /c rd /s /q build', "powershell.exe -c 'ri build -r'"]) {
+    assert.match(await run(command), /Blocked by Agent Office.*"Delete folders and groups of files"/, command)
+    assert.ok(existsSync(join(path, 'build')), command)
+  }
+  await type('sleep 100\r')
+  await wait(500)
+  await type('\x03')
+  await act({ action: 'resize', id, cols: 91, rows: 27 })
+  await wait(500)
+  assert.match(await run('stty size'), /27 91/)
+  await act(allow('delete'))
+  await run('rm -rf build')
+  assert.equal(existsSync(join(path, 'build')), false)
+  await type('exit 3\r')
+  await until(() => events.some(event => 'exit' in event && event.exit === 3))
 })
 
 const powershells = [

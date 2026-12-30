@@ -257,6 +257,10 @@ function check(segment: Segment, dialect: Dialect, add: (risk: TerminalRisk) => 
     if (!Object.hasOwn(wrappers, name)) break
     if (name === 'command' && short(args.slice(0, 1), 'vV')) return
     if (admin.has(name)) add('admin')
+    if (name === 'wsl') {
+      if (args.includes('--unregister')) add('delete')
+      if (args.some(arg => /^(?:--shutdown|--terminate|-t)$/.test(arg))) add('system')
+    }
     let at = 0
     while (args[at] && (args[at].startsWith('-') || /^\w+=/.test(args[at]))) {
       if (name === 'env' && /^(?:-S|--split-string)$/.test(args[at])) { at++; break }
