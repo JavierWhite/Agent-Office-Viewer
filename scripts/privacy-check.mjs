@@ -126,6 +126,8 @@ const reviewedCommits = new Map([
   ['97d719a5186c1ac3aaaeafd3754c87a6ccc4a804130172e192e5ee3f832c9505', 'PR #3 merge (a7f1063)'],
   ['8da4c5d091669d0e34e4b29b2464caf4793cf60496e6dbc80477e8e8587f7c97', 'PR #4 merge (09b12a0)'],
   ['9f7ce0206c3aef5db35dfdc39af4e79272b2209bc4520c55576f1785fadacec8', 'PR #5 merge (51a53f1)'],
+  ['8695a4c061699aa72a032eb927503e462ace8407add8a0e4b431b26149ffe600', 'PR #7 merge (a1a9756)'],
+  ['0fd2653b22e9280b07ae715eeac12683706b85d38017be2a6d8fb1cec567bca6', 'PR #8 merge (f6d1f79)'],
 ])
 
 // Owner-approved public service addresses, exact and only in commit or tag
