@@ -5,6 +5,7 @@ import { useAtlas } from './useAtlas'
 import { disconnectedRuntime, liveRoster, visibleVisitors } from './liveRoster'
 import { distinctVisitors } from '../engine/characters'
 import { genderKey, wardrobeKey, withGender, withWardrobe } from '../engine/identity'
+import { clearSessions, isCleared, type Cleared } from '../engine/tidy'
 import type { Wardrobe } from '../types/agent'
 import { sampleAgents } from '../data/agents.ts'
 import { filterAgents, initialFilters, type Agent, type AgentGender, type Filters } from '../types/agent.ts'
@@ -15,6 +16,7 @@ const empty: Feed = { agents: [], sources: [] }
 const labelKey = 'office.labels'
 const gendersKey = 'office.genders'
 const clothesKey = 'office.wardrobe'
+const clearedKey = 'office.clearedSessions'
 const sourcesKey = 'office.feedSources'
 function savedSources(): FeedSource[] {
   try {
@@ -155,6 +157,16 @@ export function useAgents(offline = false) {
     localStorage.setItem(gendersKey, JSON.stringify(next))
     setGenders(next)
   }
+  const [cleared, setCleared] = useState(() => savedPreferences<number>(clearedKey))
+  function saveCleared(next: Cleared) {
+    localStorage.setItem(clearedKey, JSON.stringify(next))
+    setCleared(next)
+  }
+  // Return the earlier state so the caller can offer to undo.
+  function clear(sessions: Agent[]) {
+    saveCleared(clearSessions(cleared, sessions, Date.now()))
+    return cleared
+  }
   function rename(id: string, label?: Label) {
     const next = { ...labels }
     if (label) next[id] = label
@@ -165,7 +177,7 @@ export function useAgents(offline = false) {
   const visitors = useMemo(
     () =>
       live
-        ? distinctVisitors(feed.agents.filter((a) => !a.id.startsWith('office:'))).map((agent) => {
+        ? distinctVisitors(feed.agents.filter((a) => !a.id.startsWith('office:') && !isCleared(a, cleared))).map((agent) => {
             const label = Object.hasOwn(labels, agent.id) ? labels[agent.id] : undefined
             if (!label) return agent
             return {
@@ -180,7 +192,7 @@ export function useAgents(offline = false) {
             }
           })
         : [],
-    [live, feed.agents, labels],
+    [live, feed.agents, labels, cleared],
   )
   const agents = useMemo(() => {
     const roster = live
@@ -208,6 +220,8 @@ export function useAgents(offline = false) {
     sessions: visitors.length,
     workflow: {registry,runtime,atlas:office.runtime,range,sources:feed.sources,enabled},
     rename,
+    clear,
+    restoreCleared: saveCleared,
     connection: { live, range, sources: feed.sources, enabled, selectSources, loading, error, connect },
   }
 }

@@ -142,7 +142,7 @@ test('desk metadata distinguishes the application from the harness and labels ol
 
 test('overlapping polls share work only for identical source choices and refresh after settlement', async t => {
   const dir = fixture(t)
-  const paths = { codex: dir, claude: dir, opencode: join(dir,'missing.db'), custom: dir }
+  const paths = { codex: dir, codexArchive: join(dir,'none'), claude: dir, claudeDesktop: [join(dir,'none')], opencode: join(dir,'missing.db'), custom: dir }
   const poll = () => readFeed('day', paths, undefined, ['Custom JSON'])
   const pending = poll()
   assert.equal(pending, poll())
@@ -156,7 +156,7 @@ test('overlapping polls share work only for identical source choices and refresh
 
 test('disabled feeds skip file checks and a rotating log does not drop other sessions', async t => {
   const dir = fixture(t)
-  const paths = { codex: dir, claude: dir, opencode: join(dir,'missing.db'), custom: dir }
+  const paths = { codex: dir, codexArchive: join(dir,'none'), claude: dir, claudeDesktop: [join(dir,'none')], opencode: join(dir,'missing.db'), custom: dir }
   const gone = join(dir,'gone.jsonl')
   writeFileSync(gone, '{}')
   writeFileSync(join(dir, 'active.jsonl'), JSON.stringify({type:'event_msg',payload:{type:'task_started'}}))

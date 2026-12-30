@@ -80,7 +80,7 @@ test('Claude Code, custom snapshots and absent sources are independent', async (
   )
   assert.equal(agents[2].modelType, 'unknown')
   assert.equal(agents[3].parentAgentId, agents[2].id)
-  assert.match(sources[3].note || '', /invalid/)
+  assert.match(sources[4].note || '', /invalid/)
   assert.doesNotMatch(JSON.stringify(agents), /private/)
   assert.equal((await readFeed('hour', paths, now + 7200000)).agents.length, 2)
 })
@@ -242,7 +242,7 @@ test('Real-time counts only active external sessions, retires completed work and
   }))))
   const at = Date.now() + 1000
   const current = await readFeed('realtime', paths, at)
-  assert.deepEqual(current.sources.map(s => s.count), [1, 0, 0, 2])
+  assert.deepEqual(current.sources.map(s => s.count), [1, 0, 0, 0, 2])
   assert.deepEqual(current.agents.map(a => a.status), ['working', 'waiting', 'working'])
   writeFileSync(file, start.concat(log({ type: 'event_msg', payload: { type: 'task_complete' } })).join('\n'))
   assert.equal((await readFeed('realtime', paths, at)).agents.length, 2)

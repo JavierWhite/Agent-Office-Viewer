@@ -108,7 +108,8 @@ export function ModelUsage({ live, zone, compact = false }: { live: boolean; zon
           {rows.map((row, i) => {
             const id = keyOf(row), p = prices[i], budget = budgetText(monthly.get(id) ?? row, rates[id])
             return <div className="usage-grid usage-row" key={id}>
-              <div><strong>{row.model}</strong><small>{row.harness}{row.local && ' · Local'} · {count(row.records)} {row.records === 1 ? 'record' : 'records'}</small></div>
+              <div><strong>{row.model}</strong><small>{row.harness}{row.local && ' · Local'} · {count(row.records)} {row.records === 1 ? 'record' : 'records'}</small>
+                {row.desktop > 0 && row.harness !== 'Claude Desktop' && <small>{count(row.desktop)} tokens from the desktop app</small>}</div>
               <div><span>Tokens </span>{count(total(row))}<div className="usage-track" aria-hidden="true">
                 <i style={{width: total(row) * 100 / tokens + '%'}} /></div></div>
               <div><span>Input </span>{count(row.input)}<small>{count(row.cached)} cached</small>

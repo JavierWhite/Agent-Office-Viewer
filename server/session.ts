@@ -17,10 +17,12 @@ export function parse(line: string) {
   }
 }
 
+export type LogHarness = 'Codex' | 'Claude Code' | 'Claude Desktop'
 interface Session {
   id: string
   parent?: string
-  harness: 'Codex' | 'Claude Code' | 'OpenCode'
+  harness: LogHarness | 'OpenCode'
+  desktop?: boolean
   runtimeStatus: RuntimeStatus
   taskId?: string
   nickname?: string
@@ -164,6 +166,7 @@ export function nativeAgent(s: Session, now: number): Agent {
     tool: displayTool(s.tool),
     role: title,
     harness: s.harness,
+    desktop: s.desktop || undefined,
     model,
     modelType: deployment(model, s.provider || ''),
     skills: [],
@@ -193,6 +196,7 @@ function codexSession(s: Session, lines: string[], now: number) {
     : field(spawn.agent_role) || field(meta.agent_role)
   s.role = artJob(role) || artJob(task) || (role && role !== 'default' ? role : task)
   s.provider = field(meta.model_provider)
+  s.desktop = /\bdesktop\b/i.test(field(meta.originator))
   const start = meta.subagent_history_start_ordinal
   let inherited = false
   let terminal = false
@@ -266,9 +270,15 @@ function codexSession(s: Session, lines: string[], now: number) {
   }
 }
 
+// Desktop audit logs use their own timestamp field.
+export function claudeTime(entry: RecordData) {
+  const value = entry.timestamp ?? entry._audit_timestamp
+  return typeof value === 'string' ? Date.parse(value) : typeof value === 'number' ? value : NaN
+}
+
 // Only interpret event kinds, model metadata and session relationships.
 export function transcript(
-  harness: 'Codex' | 'Claude Code',
+  harness: LogHarness,
   lines: string[],
   id: string,
   updatedAt: number,
@@ -280,14 +290,19 @@ export function transcript(
     codexSession(s, lines, now)
     return nativeAgent(s, now)
   }
+  // A Cowork session has its own ID. Its records name the inner CLI session.
+  const cowork = harness === 'Claude Desktop'
+  if (cowork) s.desktop = true
   let last = 0
   for (const line of lines) {
     const entry = parse(line)
     const msg = object(entry.message)
-    const time = typeof entry.timestamp === 'string' ? Date.parse(entry.timestamp) : NaN
+    const time = claudeTime(entry)
+    if (typeof entry.entrypoint === 'string') s.desktop = cowork || entry.entrypoint.startsWith('claude-desktop')
     if (time > now + 5000 || time < last) continue
     const parentId = field(entry.parentAgentId)
-    if (s.parent || parentId || entry.isSidechain) {
+    if (cowork) { /* Identified by its folder. */ }
+    else if (s.parent || parentId || entry.isSidechain) {
       s.id = field(entry.agentId) || s.id
       s.parent = parentId || s.parent || field(entry.sessionId)
     } else s.id = field(entry.sessionId) || s.id
@@ -310,6 +325,9 @@ export function transcript(
       else if (asks) s.runtimeStatus = 'waiting'
       else if (msg.stop_reason === 'end_turn' || msg.stop_reason === 'stop_sequence') s.runtimeStatus = 'completed'
       else s.runtimeStatus = 'running'
+    } else if (cowork && entry.type === 'result') {
+      s.runtimeStatus = entry.is_error || /^error/.test(field(entry.subtype)) ? 'failed' : 'completed'
+      s.tool = undefined
     } else if (entry.type === 'system' && entry.subtype === 'turn_duration' && s.runtimeStatus === 'running')
       s.runtimeStatus = 'unknown'
     else continue

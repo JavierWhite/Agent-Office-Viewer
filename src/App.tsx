@@ -10,6 +10,7 @@ import { AgentChat } from './components/AgentChat'
 import { AgentDetailPanel } from './components/AgentDetailPanel'
 import { TaskBar } from './components/TaskBar'
 import { MissionPanel } from './components/MissionPanel'
+import { ClearAgents } from './components/ClearAgents'
 import { Roster } from './components/Roster'
 import { Brand } from './components/Brand'
 import { GroupedView } from './components/GroupedView'
@@ -48,7 +49,7 @@ export function App() {
 function Office({ initial, setup, stop }: {
   initial: OfficeSession | null; setup: SetupState; stop: OfficeWindow['stop']
 }) {
-  const { agents, visible, filters, changeFilters, connection, labels, office, workflow, sessions, rename, setGender, dress } =
+  const { agents, visible, filters, changeFilters, connection, labels, office, workflow, sessions, rename, clear, restoreCleared, setGender, dress } =
     useAgents(!initial)
   const { live, loading, error, sources, range } = connection
   const [localSession, setSession] = useState(initial)
@@ -299,6 +300,7 @@ function Office({ initial, setup, stop }: {
                         inspect={inspect}
                         search={filters.search}
                         change={change}
+                        actions={live && <ClearAgents agents={agents} office={office} clear={clear} restore={restoreCleared} />}
                       />
                     ))}
                 </div>

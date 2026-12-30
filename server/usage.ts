@@ -59,10 +59,11 @@ function group(events: RecordWithStart[], now: number, hours: number) {
     if (!total(event) || (event.start ?? event.at) < now - hours * hour || event.at > now + 5000) continue
     const id = keyOf(event)
     const row = rows.get(id) ?? { model: event.model, harness: event.harness, local: event.local, ...zero(),
-      unpriced: zero(), cost: 0, priced: 0, records: 0, last: 0 }
+      unpriced: zero(), cost: 0, priced: 0, desktop: 0, records: 0, last: 0 }
     add(row, event)
     row.last = Math.max(row.last, event.at)
     row.records++
+    if (event.desktop) row.desktop += total(event)
     if (event.cost === undefined) add(row.unpriced, event)
     else { row.cost += event.cost; row.priced++ }
     rows.set(id, row)
@@ -73,10 +74,11 @@ export function usageReader(paths = sourcePaths(), dir = usageDirectory(), scope
   const logs = usageLogs()
   async function snapshot(now: number): Promise<UsageReport> {
     const notes = new Set<string>()
-    const codex = await logs(paths.codex, 'Codex', now, notes)
-    const claude = await logs(paths.claude, 'Claude Code', now, notes)
-    const office = scope && !scope.persist ? scope : await logs(dir, 'Office', now, notes)
-    const events: RecordWithStart[] = [...codex.events, ...claude.events, ...office.events]
+    const codex = await logs([paths.codex, paths.codexArchive], 'Codex', now, notes)
+    const claude = await logs([paths.claude], 'Claude Code', now, notes)
+    const desktop = await logs(paths.claudeDesktop, 'Claude Desktop', now, notes)
+    const office = scope && !scope.persist ? scope : await logs([dir], 'Office', now, notes)
+    const events: RecordWithStart[] = [...codex.events, ...claude.events, ...desktop.events, ...office.events]
     try {
       for (const e of openCode(paths.opencode, now, notes)) events.push(e)
     } catch { notes.add('OpenCode usage unavailable.') }

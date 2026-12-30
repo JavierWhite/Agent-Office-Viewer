@@ -1,6 +1,6 @@
 # Agent Office
 
-A local React dashboard for observing sessions and managing a team at a pixel office. The demo has 25 fictional residents across six departments. Live mode reads local Codex, Claude Code, OpenCode and custom snapshot metadata. Harness, model and deployment are separate fields.
+A local React dashboard for observing sessions and managing a team at a pixel office. The demo has 25 fictional residents across six departments. Live mode reads local Codex, Claude Code, Claude Desktop, OpenCode and custom snapshot metadata. Harness, model and deployment are separate fields.
 
 ![Agent Office in demo mode with the six departments, team filters and agent roster](docs/screenshots/office.png)
 
@@ -62,7 +62,23 @@ In text swarms, set separate word limits for assignments, specialist responses a
 
 First launch asks you to choose Demo or Live. Remembering a choice is optional. You can choose active sources in Settings, filter the roster, inspect an agent and use Escape to close details. The desktop window and browser use the same origin and server when opened at the same address. Stored preferences depend on the browser profile.
 
-A fresh Demo session does not initialize the live backend. Once a client connects live, the backend stays active until stopped. Switching views does not end other sessions or cancel work. Source filters apply to the activity feed. Live usage reports may read totals across all supported tools. Use a trusted single-user machine. Loopback and same-origin checks do not authenticate individual local users. Do not share or tunnel the server. Native source overrides are CODEX_HOME, CLAUDE_CONFIG_DIR, OPENCODE_DB and AGENT_OFFICE_DIR. Recent session counts can be partial. The source panel discloses limits.
+A fresh Demo session does not initialize the live backend. Once a client connects live, the backend stays active until stopped. Switching views does not end other sessions or cancel work. Source filters apply to the activity feed. Live usage reports may read totals across all supported tools. Use a trusted single-user machine. Loopback and same-origin checks do not authenticate individual local users. Do not share or tunnel the server. Native source overrides are CODEX_HOME, CLAUDE_CONFIG_DIR, CLAUDE_DESKTOP_DIR, OPENCODE_DB and AGENT_OFFICE_DIR. Recent session counts can be partial. The source panel discloses limits.
+
+### Clear finished agents
+
+In Live mode, **Clear finished & unused** above the agent list hides completed and inactive sessions and moves idle specialists to reserve. Review the list first, and use Undo straight afterwards if needed. A hidden session returns when it becomes active again. Logs and usage totals are never deleted.
+
+### Desktop apps
+
+The desktop apps are read from their own local session logs. No sign-in or setup is needed.
+
+| Work | Shown as |
+| --- | --- |
+| Codex tasks in the ChatGPT or Codex desktop app, including archived ones | Codex, marked **Desktop app** |
+| The Code tab in Claude Desktop | Claude Code, marked **Desktop app** |
+| Cowork and other sessions Claude Desktop stores on this computer | Claude Desktop |
+
+Ordinary chats on chatgpt.com and claude.ai, and tasks that run in the cloud, keep their usage on the provider's servers and are not counted. On Windows, a Codex agent set to run inside WSL writes to the Linux home folder. Point CODEX_HOME at that folder to include it. If you changed the session feeds before, turn on **Claude Desktop** under Integrations. These log formats are not documented by the vendors and can change.
 
 Management and chat are optional. Atlas can call installed Codex, Claude Code and OpenCode tools. Hosted requests may send task content using your own sign-in. Local inference requires a running Ollama installation and the configured local model. Review the chosen route, permissions and project before submitting work. Project tests and builds can execute code under your account. Use trusted projects only.
 

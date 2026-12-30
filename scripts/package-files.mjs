@@ -23,7 +23,7 @@ function include(name) {
 }
 
 const server = [
-  'agentTools', 'allocation', 'api', 'branchGraph', 'briefRepair', 'characters', 'checklistEvidence',
+  'agentTools', 'allocation', 'api', 'branchGraph', 'briefRepair', 'characters', 'checklistEvidence', 'claudeDesktop',
   'credits', 'dialogue', 'dispatch', 'feed', 'idleCleanup', 'officeMcp', 'officeSession', 'officeWindows', 'opencode',
   'paths', 'production', 'projectEdits', 'projectFiles', 'projectTests', 'projectWorkflow', 'publicText',
   'review', 'reviewFiles', 'reviewGit', 'roster', 'runner', 'services', 'session', 'setup', 'shutdown', 'snapshots',

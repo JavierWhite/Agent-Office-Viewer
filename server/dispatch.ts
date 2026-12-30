@@ -247,7 +247,29 @@ export class Dispatch {
     this.subscribers.add(fn)
     return () => this.subscribers.delete(fn)
   }
+  // Move several idle specialists to reserve in one commit, or bring them back.
+  // Private chats are kept, so undo restores the same team.
+  private tidy(restore: boolean, value: unknown) {
+    if (!Array.isArray(value) || !value.length || new Set(value).size !== value.length)
+      throw new LocalTaskError('Choose the specialists to change.')
+    this.ensureStaffingAvailable()
+    this.verifyRoster()
+    const team = staffing(this.missions[0])
+    const valid = (id: unknown) => restore ? this.roster.removed.some(entry => entry === id)
+      : team.some(a => a.id === id && a.rank === 'worker' && a.status === 'idle')
+    if (!value.every(valid))
+      throw new LocalTaskError('The team changed. Review the list and try again.')
+    const ids: string[] = value
+    this.roster = commitRoster({ ...this.roster, removed: restore
+      ? this.roster.removed.filter(id => !ids.includes(id)) : [...this.roster.removed, ...ids] }, this.directory)
+    for (const id of ids) this.idle.touch(id)
+    configureCrew(this.roster)
+    this.tools.reconcile(this.roster)
+    this.notify()
+  }
   changeRoster(change: unknown) {
+    const { action, ids } = object(change)
+    if (action === 'tidy' || action === 'untidy') return this.tidy(action === 'untidy', ids)
     const task = this.missions[0]
     if (object(change).action !== 'profile' && this.controller && task?.status === 'running' && !this.pending && !this.chatAgent && !this.election.busy
       && this.election.state?.status !== 'pending') {

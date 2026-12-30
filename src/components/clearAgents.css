@@ -1,0 +1,11 @@
+.clear-agents { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.clear-agents > .control { width: 100%; justify-content: center; font-size: 13px; min-height: 36px; }
+.clear-agents > p { margin-top: 6px; font-size: 13px; text-align: center; }
+.clear-dialog { width: min(440px, calc(100vw - 24px)); margin: auto; padding: 0; color: inherit; }
+.clear-dialog::backdrop { background: #0009; }
+.clear-body { display: grid; gap: 12px; padding: 16px; font-size: 14px; line-height: 1.45; }
+.clear-body label { display: flex; gap: 10px; align-items: flex-start; }
+.clear-body input { width: 16px; height: 16px; margin-top: 3px; flex: none; accent-color: var(--gold); }
+.clear-body small { display: block; color: var(--muted); font-size: 12px; }
+.clear-body ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px 12px; max-height: 190px; overflow: auto; }
+.clear-dialog footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }

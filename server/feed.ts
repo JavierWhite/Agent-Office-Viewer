@@ -1,9 +1,13 @@
+import { createReadStream } from 'node:fs'
 import { open, readdir, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import { pipeline } from 'node:stream'
+import { createZstdDecompress } from 'node:zlib'
 import type { Agent, RuntimeStatus } from '../src/types/agent.ts'
 import { snapshotLimits, sourceNames, type NativeSource, type SessionHistory, type FeedSource, type Feed, type Range, type Source } from '../src/types/feed.ts'
+import { desktopSessions, type DesktopSession } from './claudeDesktop.ts'
 import { sourcePaths } from './paths.ts'
-import { activeWindow, observedAgent, parse, transcript } from './session.ts'
+import { activeWindow, observedAgent, parse, transcript, type LogHarness } from './session.ts'
 import { openCodeAgents } from './opencode.ts'
 import { snapshot } from './snapshots.ts'
 import { nativeFreshMs } from '../src/engine/workflow.ts'
@@ -12,6 +16,9 @@ interface FileInfo {
   path: string
   time: number
   size: number
+  /** Known identity for sources that do not name it in the file. */
+  id?: string
+  parent?: string
 }
 const hour = 3600000
 const hours = { hour: 1, day: 24, week: 168, month: 720 }
@@ -25,30 +32,50 @@ async function ifPresent<T>(read: () => Promise<T>) {
   }
 }
 
-async function collectPaths(root: string, extension: string, depth: number, paths: string[]) {
+async function collectPaths(root: string, extension: RegExp, depth: number, paths: string[]) {
   for (const item of await readdir(root, { withFileTypes: true })) {
     const path = join(root, item.name)
     if (item.isDirectory() && depth > 0) await ifPresent(() => collectPaths(path, extension, depth - 1, paths))
-    if (item.isFile() && item.name.endsWith(extension)) paths.push(path)
+    if (item.isFile() && extension.test(item.name)) paths.push(path)
   }
 }
-async function filesIn(root: string, extension: string, depth = 0, now?: number) {
-  const paths: string[] = [], files: FileInfo[] = []
+async function filesIn(root: string, extension: RegExp, depth = 0, now?: number) {
+  const paths: string[] = []
   await collectPaths(root, extension, depth, paths)
+  return details(paths, now)
+}
+async function details(paths: string[], now?: number) {
+  const files: FileInfo[] = []
   // Bound open handles. Preserve enumeration order on identical timestamps.
   for (let i = 0; i < paths.length; i += 16) {
     const part = await Promise.all(paths.slice(i, i + 16).map(path => ifPresent(async () => {
       const info = await stat(path)
       const file = { path, time: info.mtimeMs, size: info.size }
-      if (now !== undefined) file.time = await lastActivity(file, now)
+      if (now !== undefined && !path.endsWith('.zst')) file.time = await lastActivity(file, now)
       return file
     })))
     for (const entry of part) if (entry) files.push(entry)
   }
   return files
 }
+// Codex compresses sessions after a week and keeps their modified time. Hold
+// only the metadata at the start and the newest events.
+async function readCompressed(path: string) {
+  let head = Buffer.alloc(0), tail = Buffer.alloc(0), size = 0
+  for await (const chunk of pipeline(createReadStream(path), createZstdDecompress(), () => {}) as AsyncIterable<Buffer>) {
+    if (head.length < 65536) head = Buffer.concat([head, chunk.subarray(0, 65536 - head.length)])
+    tail = Buffer.concat([tail, chunk])
+    if (tail.length > codexTail) tail = Buffer.from(tail.subarray(tail.length - codexTail))
+    size += chunk.length
+  }
+  if (size <= codexTail) return tail.toString('utf8')
+  const meta = head.toString('utf8').split('\n').filter(line => parse(line).type === 'session_meta')
+  const recent = tail.toString('utf8')
+  return meta.join('\n') + '\n' + recent.slice(recent.indexOf('\n') + 1)
+}
 // Both ends are bounded. Large tool results and partial JSONL lines can be skipped.
-async function readFileParts(file: FileInfo, harness?: 'Codex' | 'Claude Code') {
+async function readFileParts(file: FileInfo, harness?: LogHarness) {
+  if (file.path.endsWith('.zst')) return readCompressed(file.path)
   const handle = await open(file.path, 'r')
   try {
     async function read(position: number, length: number) {
@@ -113,8 +140,33 @@ async function lastActivity(file: FileInfo, now: number) {
   return time
 }
 const cache = new Map<string, { time: number; size: number; agent: Agent }>()
-async function sessions(harness: 'Codex' | 'Claude Code', root: string, since: number, now: number, source: Source, deep: boolean) {
-  const all = await filesIn(root, '.jsonl', harness === 'Codex' ? 3 : 9, now)
+async function codexFiles(paths: ReturnType<typeof sourcePaths>, now: number) {
+  const pattern = /\.jsonl(?:\.zst)?$/
+  const files = await ifPresent(() => filesIn(paths.codex, pattern, 3, now)) ?? []
+  files.push(...await ifPresent(() => filesIn(paths.codexArchive, pattern, 0, now)) ?? [])
+  // Both forms exist briefly while Codex compresses or restores a session.
+  const names = new Set(files.map(file => file.path))
+  return files.filter(file => !file.path.endsWith('.zst') || !names.has(file.path.slice(0, -4)))
+}
+// One Cowork session can restart its inner CLI and leave several transcripts.
+// Show it once, from the newest, and use the audit log when there is none.
+// Finding sessions walks hundreds of folders, so repeat that every few seconds.
+// File times and contents are still checked on every poll.
+let desktopScan = { key: '', at: 0, found: [] as DesktopSession[] }
+async function desktopFiles(roots: readonly string[], now: number) {
+  const files: FileInfo[] = []
+  const key = roots.join('\n'), at = Date.now()
+  if (desktopScan.key !== key || at - desktopScan.at >= 3000) desktopScan = { key, at, found: await desktopSessions(roots) }
+  for (const session of desktopScan.found) {
+    const main = await details(session.transcripts.length ? session.transcripts : session.audits, now)
+    const newest = main.sort((a, b) => b.time - a.time)[0]
+    if (newest) files.push({ ...newest, id: session.id })
+    for (const file of await details(session.subagents, now))
+      files.push({ ...file, id: session.id + ':' + basename(file.path, '.jsonl'), parent: session.id })
+  }
+  return files
+}
+async function sessions(harness: LogHarness, all: FileInfo[], since: number, now: number, source: Source, deep: boolean) {
   const limit = deep ? snapshotLimits[harness] : harness === 'Codex' ? 96 : 24
   const files = all
     .filter((f) => f.time >= since)
@@ -126,14 +178,18 @@ async function sessions(harness: 'Codex' | 'Claude Code', root: string, since: n
       agents.push(prior.agent)
       continue
     }
-    const text = await ifPresent(() => readFileParts(file, harness))
+    let text: string | undefined
+    try { text = await ifPresent(() => readFileParts(file, harness)) } catch (error) {
+      if (!file.path.endsWith('.zst')) throw error
+      source.note = 'Unreadable compressed session skipped'
+    }
     if (text === undefined) continue
     const lines = text.split('\n')
-    const stem = basename(file.path, '.jsonl')
-    const parent =
+    const stem = basename(file.path).replace(/\.jsonl(?:\.zst)?$/, '')
+    const parent = file.id ? file.parent :
       basename(dirname(file.path)) === 'subagents' ? basename(dirname(dirname(file.path))) : undefined
-    const id = harness === 'Codex' ? stem.match(/[a-f\d-]{36}$/i)?.[0] || stem
-      : parent ? stem.replace(/^agent-/, '') : stem
+    const id = file.id ?? (harness === 'Codex' ? stem.match(/[a-f\d-]{36}$/i)?.[0] || stem
+      : parent ? stem.replace(/^agent-/, '') : stem)
     const agent = transcript(harness, lines, id, file.time, now, parent?.replace(/^agent-/, ''))
     // A wider, one-off read must not evict the live poll's working set.
     if (!deep) {
@@ -200,12 +256,13 @@ async function scan(range: Range, paths: ReturnType<typeof sourcePaths>, now: nu
   const runtime: Agent[] = []
   const seen = new Set<string>()
   const sources: Source[] = []
-  async function add(name: FeedSource, path: string, read: (source: Source) => Promise<Agent[]>) {
+  async function add(name: FeedSource, path: string | readonly string[], read: (source: Source) => Promise<Agent[]>) {
     if (!enabled.includes(name)) return
     const source: Source = { name, count: 0 }
     sources.push(source)
     try {
-      await stat(path)
+      // An app can use one of several folders. Any of them makes the source available.
+      await Promise.any([path].flat().map(item => stat(item))).catch((error: AggregateError) => { throw error.errors[0] })
       const observations = new Map<string, Agent>()
       for (const observation of await read(source)) {
         const agent = observedAgent(observation, now)
@@ -233,14 +290,17 @@ async function scan(range: Range, paths: ReturnType<typeof sourcePaths>, now: nu
       source.note = (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'Not found' : 'Could not read source'
     }
   }
-  await add('Codex', paths.codex, source => sessions('Codex', paths.codex, since, now, source, deep))
-  await add('Claude Code', paths.claude, source => sessions('Claude Code', paths.claude, since, now, source, deep))
+  await add('Codex', paths.codex, async source => sessions('Codex', await codexFiles(paths, now), since, now, source, deep))
+  await add('Claude Code', paths.claude, async source =>
+    sessions('Claude Code', await filesIn(paths.claude, /\.jsonl$/, 9, now), since, now, source, deep))
+  await add('Claude Desktop', paths.claudeDesktop, async source =>
+    sessions('Claude Desktop', await desktopFiles(paths.claudeDesktop, now), since, now, source, deep))
   await add('OpenCode', paths.opencode, async source => openCodeAgents(paths.opencode, since, now, source, deep))
   if (deep) return { agents, sources }
   await add('Custom JSON', paths.custom, async (source) => {
     const custom: Agent[] = []
     let invalid = 0
-    for (const file of await filesIn(paths.custom, '.json')) {
+    for (const file of await filesIn(paths.custom, /\.json$/)) {
       try {
         const data = JSON.parse(await readFileParts(file))
         for (const item of Array.isArray(data) ? data : [data]) {

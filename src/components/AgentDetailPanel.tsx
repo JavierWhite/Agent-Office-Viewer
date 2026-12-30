@@ -153,7 +153,7 @@ export function AgentDetailPanel({
             </div>
             <div>
               <dt>Harness</dt>
-              <dd>{agent.harness}</dd>
+              <dd>{agent.harness}{agent.desktop && agent.harness !== 'Claude Desktop' && ' · Desktop app'}</dd>
             </div>
             <div>
               <dt>{!live ? 'Demo model' : agent.id.startsWith('office:') ? agent.status === 'working' ? 'Routed model' : 'Configured or assigned model' : 'Reported model'}</dt>
