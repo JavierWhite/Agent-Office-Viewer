@@ -4,7 +4,7 @@ Use a dedicated checkout of the public edition. Keep build outputs, user setting
 
 ## Build
 
-Supply the official Node.js 24.24.0 Windows x64 ZIP and Linux x64 tar.xz from [Node.js distributions](https://nodejs.org/dist/v24.24.0/). Check the published checksums. Both scripts pin the archive digest. Windows also checks the OpenJS executable signature. The scripts do not install dependencies or fetch releases. Include the npm package notices, runtime license and MIT license in each package.
+Supply the official Node.js 24.24.0 Windows x64 ZIP and Linux x64 tar.xz from [Node.js distributions](https://nodejs.org/dist/v24.24.0/). Check the published checksums. Both scripts pin the archive digest. Windows also checks the OpenJS executable signature. The scripts do not install dependencies or fetch releases. Include the npm package notices, runtime license and MIT license in each package. Each package also contains the pinned native terminal module for its platform. After updating it, review the new files and their digests in scripts/package-files.mjs.
 
 Windows x64 builds require PowerShell 7 and the .NET Framework 4.8 compiler. Use a new output folder.
 

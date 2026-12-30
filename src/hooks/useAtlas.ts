@@ -27,12 +27,15 @@ export async function requestChat(agent: string, content: { message: string } | 
   return data.reply as string
 }
 
-export async function projectRequest<T = void>(params: Record<string, string | boolean>): Promise<T> {
-  const res = await fetch('/api/project', {
+export function projectRequest<T = void>(params: Record<string, string | boolean>): Promise<T> {
+  return localRequest('/api/project', params)
+}
+export async function localRequest<T = void>(route: string, params: Record<string, unknown>): Promise<T> {
+  const res = await fetch(route, {
     method: 'POST',
     headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify(params),
-    signal: AbortSignal.timeout(params.action === 'pick' ? 185000 : params.action === 'terminal' ? 135000 : 30000),
+    signal: AbortSignal.timeout(params.action === 'pick' ? 185000 : 30000),
   })
   const data = await res.json()
   if (!res.ok) throw new Error(data?.error || 'Project request failed.')

@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 
 assert.equal(process.platform, 'linux')
 assert.equal(process.execPath, join(process.cwd(), 'runtime/node'))
-assert(!existsSync('node_modules'))
+assert.deepEqual(readdirSync('node_modules'), ['@lydell'])
+assert.deepEqual(readdirSync('node_modules/@lydell').sort(), ['node-pty', 'node-pty-linux-x64'])
 const test = createServer((_req, res) => res.end('QA'))
 test.listen(0, '127.0.0.1')
 await once(test, 'listening')
@@ -45,7 +46,17 @@ try {
   assert.equal((await post('https://example.invalid')).status, 403)
   assert.equal((await post(origin)).status, 200)
   assert.equal((await get('/api/session')).status, 200)
-  console.log('Ubuntu package passed startup, port conflict, assets, consent and isolated Live session.')
+  const project = join(process.env.HOME, 'terminal-check')
+  mkdirSync(project, { recursive: true })
+  const terminal = body => fetch(origin + '/api/terminal', { headers, method: 'POST', body: JSON.stringify(body) })
+    .then(res => res.json())
+  const { id } = await terminal({ action: 'open', path: project })
+  const stream = await get('/api/terminal?id=' + id)
+  while (!(await terminal({ action: 'input', id, data: 'rm -rf x; echo $((40+2))-works\rexit\r' })).ready)
+    await new Promise(resolve => setTimeout(resolve, 50))
+  const output = await stream.text()
+  assert.match(output, /Blocked by Agent Office[^]*42-works/)
+  console.log('Ubuntu package passed startup, port conflict, assets, consent, isolated Live session and terminal.')
 } finally {
   if (server.exitCode === null) server.kill()
 }

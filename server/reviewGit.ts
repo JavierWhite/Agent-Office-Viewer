@@ -8,7 +8,6 @@ import { label, metadata, regular, reviewPath } from './reviewFiles.ts'
 import { branchGraph } from './branchGraph.ts'
 import { LocalTaskError } from './runner.ts'
 
-export const gitCommands = ['git status', 'git log', 'git diff', 'git diff --cached'] as const
 type Repo = NonNullable<ProjectReview['repository']>
 type Git = (args: string[]) => Promise<{ text: string; truncated: boolean }>
 
@@ -166,43 +165,4 @@ export async function repository(root: string): Promise<{
   } catch (err) {
     return { truncated: false, note: err instanceof LocalTaskError ? err.message : 'Git metadata unavailable.' }
   }
-}
-
-export function gitOutput(root: string, command: string) {
-  return localGit(root, async (git, branch, hasHead) => {
-    if (command === 'git status') {
-      const { changes, truncated } = await status(git)
-      const lines = changes.map((item) => item.status + '  ' + item.path)
-      return {
-        output: 'Branch ' + branch + '\n' + (lines.join('\n') || 'No visible changes.'),
-        truncated,
-      }
-    }
-    if (command === 'git log') {
-      const commits = hasHead ? await history(git) : []
-      return {
-        output: commits.map((item) => item.hash + '  ' + item.subject).join('\n') || 'No commits yet.',
-        truncated: false,
-      }
-    }
-    if (command !== 'git diff' && command !== 'git diff --cached')
-      throw new LocalTaskError('Choose a supported Git command.')
-    const staged = command === 'git diff --cached'
-    const diff = await git([
-      'diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all',
-      '--numstat', '-z', '--no-renames', ...(staged ? ['--cached'] : []),
-    ])
-    const lines: string[] = []
-    for (const line of diff.text.split('\0')) {
-      if (!line) continue
-      const [added, removed, path] = line.split('\t')
-      if (path && reviewPath(path) && /^[\d-]+$/.test(added) && /^[\d-]+$/.test(removed))
-        lines.push((added === '-' ? 'binary' : '+' + added + '  -' + removed) + '  ' + path)
-      else diff.truncated = true
-    }
-    return {
-      output: 'File statistics\n' + (lines.join('\n') || 'No visible differences.'),
-      truncated: diff.truncated,
-    }
-  })
 }
